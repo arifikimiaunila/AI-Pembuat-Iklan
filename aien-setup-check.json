@@ -1,0 +1,58 @@
+{
+  "name": "AIEN - Setup Check",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "aien-setup-check",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "8b0f3a52-1c1e-4d0a-9a51-0c5e2f0a0001",
+      "name": "Buka URL Ini di Browser",
+      "webhookId": "5d2a7e3c-6f3b-4c55-8e1b-0c5e2f0a0001"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Kalau node ini berhasil, container task-runners untuk Python sudah tersambung.\nangka = [3, 5, 7, 11]\nreturn [{\"json\": {\"python_ok\": True, \"python_sum\": sum(n * n for n in angka)}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0],
+      "id": "8b0f3a52-1c1e-4d0a-9a51-0c5e2f0a0002",
+      "name": "Cek Runner Python"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Kalau node ini berhasil, runner JavaScript juga tersambung.\nconst data = $input.first().json;\nreturn [{ json: { ...data, javascript_ok: true, n8n_timezone: $now.zoneName } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0],
+      "id": "8b0f3a52-1c1e-4d0a-9a51-0c5e2f0a0003",
+      "name": "Cek Runner JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'SIAP UNTUK PHASE 3', python_ok: $json.python_ok, python_sum: $json.python_sum, javascript_ok: $json.javascript_ok, timezone: $json.n8n_timezone, dicek_pada: $now.toISO() } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [660, 0],
+      "id": "8b0f3a52-1c1e-4d0a-9a51-0c5e2f0a0004",
+      "name": "Kirim Hasil Cek"
+    }
+  ],
+  "connections": {
+    "Buka URL Ini di Browser": { "main": [[{ "node": "Cek Runner Python", "type": "main", "index": 0 }]] },
+    "Cek Runner Python": { "main": [[{ "node": "Cek Runner JavaScript", "type": "main", "index": 0 }]] },
+    "Cek Runner JavaScript": { "main": [[{ "node": "Kirim Hasil Cek", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Jakarta" },
+  "pinData": {}
+}

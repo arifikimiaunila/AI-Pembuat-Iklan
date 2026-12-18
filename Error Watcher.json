@@ -1,0 +1,101 @@
+{
+  "name": "Error Watcher",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "975da2f2-076d-4ed8-b38b-5c042234baf1",
+      "name": "Error Trigger",
+      "retryOnFail": false,
+      "notesInFlow": true,
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "notes": "Awal pengawas eror"
+    },
+    {
+      "parameters": {
+        "chatId": "-1005763718451",
+        "text": "=🚨 ALERT n8n ERROR - TIM OPS  Workflow: {{ $('Error Trigger').item.json.workflow.name }} Node Error: {{ $('Error Trigger').item.json.error.node }} Pesan Error: {{ $('Error Trigger').item.json.error.message }} Waktu: {{ $now }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        336,
+        0
+      ],
+      "id": "3d30e730-b41d-4974-b4b3-89fd4994f59f",
+      "name": "Send a text message",
+      "webhookId": "c7e29a13-b89e-4be0-82ef-2a6c41f3fb7e",
+      "credentials": {
+        "telegramApi": {
+          "id": "Ul48oFjYOepfqZN8",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "CHAT_ID_TIM_OPS = \"-1005641311002\"\n\nfor item in _items:\n    data = item[\"json\"]\n    workflow = data.get(\"workflow\", {})\n    error = data.get(\"error\", {})\n\n    nama_workflow = workflow.get(\"name\", \"Unknown Workflow\")\n    workflow_id = workflow.get(\"id\", \"-\")\n\n    pesan_error = error.get(\"message\", \"Tidak ada pesan error\")\n    node_error = error.get(\"node\", \"Unknown Node\")\n    detail_error = error.get(\"description\", \"\")\n    text_alert = (\n        \"🚨 ALERT n8n ERROR - TIM OPS\\n\"\n        \"\\n\"\n        f\"Workflow: {nama_workflow}\\n\"\n        f\"Workflow ID: {workflow_id}\\n\"\n        f\"Node Error: {node_error}\\n\"\n        f\"Pesan Error: {pesan_error}\\n\"\n    )\n\n    if detail_error:\n        text_alert += f\"Detail: {detail_error}\\n\"\n\n    text_alert += \"\\nCek n8n segera!\"\n    item[\"json\"][\"chat_id\"] = CHAT_ID_TIM_OPS\n    item[\"json\"][\"text\"] = text_alert\n    item[\"json\"][\"pesan_error\"] = pesan_error\n    item[\"json\"][\"nama_workflow\"] = nama_workflow\n    item[\"json\"][\"node_error\"] = node_error\n    item[\"json\"][\"my_new_field\"] = 1\n    item[\"json\"][\"myNewField\"] = 1\n\nreturn _items"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ],
+      "id": "0e7c85c1-c7b5-4200-91f7-5a018e2404cc",
+      "name": "Susun Pesan Alert",
+      "notes": "Buat pesan eror"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Susun Pesan Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "Susun Pesan Alert": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "690acc7a-e979-4107-829c-eb5312a07b8b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6417e835e4de9ae9efaf1ca69e55e067eedae8631b62f2c88e96b74472ad04a8"
+  },
+  "nodeGroups": [],
+  "id": "iApQLMEXTlSjYMVa",
+  "tags": []
+}

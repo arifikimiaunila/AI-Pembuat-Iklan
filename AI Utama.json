@@ -1,0 +1,1332 @@
+{
+  "name": "AI Utama",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Hitung SHA 256 — WEB SAJA\n// Telegram pakai jalur langsung, tidak lewat node ini.\n// Input:  img_url ASLI dari upload-server\n// Output: local_path + file_location yang SAMA PERSIS dengan img_url\n// Aturan:\n//  - Kalau img_url kosong -> local_path & file_location KOSONG, jangan ditebak.\n//  - Kalau binary sudah ada -> SHA dihitung node Crypto dari binary, JANGAN download lagi.\n\nconst UPLOAD_BASE_URL = 'https://buatiklanah.duckdns.org/upload/uploads/';\nconst LOCAL_BASE = '/root/upload-server.js/uploads/';\n\nconst out = [];\n\nfor (const item of $input.all()) {\n  const j = { ...(item.json || {}) };\n  const binary = item.binary || {};\n  const hasBinary = Object.keys(binary).length > 0;\n\n  // 1. Ambil URL-nya — HANYA yang sudah http. Kalau kosong, biarkan kosong.\n  const url = j.img_url || j.file_location || j.file_path || j.imageUrl || j.imgUrls?.[0] || j.img_urls?.[0] || '';\n  const urlStr = String(url || '').trim();\n\n  // 2. Pecah URL jadi sisa path setelah /uploads/\n  //    Contoh: TEST-MOCK-001/foto1.jpg\n  let sisa = '';\n  let token = j.token || j.jobId || '';\n  let fileName = j.file_name || j.fileName || '';\n\n  if (urlStr.startsWith(UPLOAD_BASE_URL)) {\n    sisa = urlStr.slice(UPLOAD_BASE_URL.length);\n    const parts = sisa.split('/').filter(Boolean);\n    if (parts.length >= 1) token = parts[0];\n    if (parts.length >= 1) fileName = parts[parts.length - 1];\n  } else if (urlStr.startsWith('https://buatiklanah.duckdns.org/upload/')) {\n    const afterUpload = urlStr.split('/upload/')[1] || '';\n    sisa = afterUpload.startsWith('uploads/') ? afterUpload.slice('uploads/'.length) : afterUpload;\n    const parts = sisa.split('/').filter(Boolean);\n    if (parts.length >= 1) token = parts[0];\n    if (parts.length >= 1) fileName = parts[parts.length - 1];\n  } else {\n    // URL kosong / bukan dari upload-server: JANGAN ditebak dari token + file_name.\n    sisa = '';\n    fileName = j.file_name || j.fileName || '';\n  }\n\n  // 3. Kunci ke 1 sumber dari sisa path utuh\n  const fileLocation = sisa ? UPLOAD_BASE_URL + sisa : '';\n  const localPath = sisa ? LOCAL_BASE + sisa : '';\n  const localFolder = sisa\n    ? LOCAL_BASE + sisa.split('/').slice(0, -1).join('/')\n    : (token ? LOCAL_BASE + token : '');\n\n  // 4. Tulis ulang semua field foto ke 1 sumber ini — atau KOSONG kalau belum upload\n  j.token = token;\n  j.jobId = token;\n  j.file_name = fileName;\n  j.fileName = fileName;\n  j.file_location = fileLocation;\n  j.file_path = fileLocation;\n  j.img_url = fileLocation;\n  j.imageUrl = fileLocation;\n  j.imgUrls = fileLocation ? [fileLocation] : [];\n  j.img_urls = fileLocation ? [fileLocation] : [];\n  j.imageUrls = fileLocation ? [fileLocation] : [];\n  j.uploadedUrls = fileLocation ? [fileLocation] : [];\n  j.photoUrls = fileLocation ? [fileLocation] : [];\n\n  // 5. Path lokal di VPS\n  j.local_path = localPath;\n  j.local_folder = localFolder;\n  j.folder = sisa ? `uploads/${sisa.split('/').slice(0, -1).join('/')}` : (token ? `uploads/${token}` : '');\n  j.uploadJalur = 'web';\n  j.source = 'web';\n  j.downloadJalur = 'web';\n\n  // 6. Binary check — SHA dihitung node Crypto, bukan di sini\n  j.hasBinary = hasBinary;\n  j.binaryKeys = hasBinary ? Object.keys(binary) : [];\n\n  if (hasBinary) {\n    j.sha256 = '';\n    j.sha256Sumber = 'PERLU-CRYPTO-NODE-DARI-BINARY';\n    j.sha256Mock = false;\n    j.skip_download = true;\n  } else if (!fileLocation) {\n    j.sha256 = '';\n    j.sha256Sumber = 'BELUM-UPLOAD-KE-UPLOAD-SERVER';\n    j.sha256Mock = false;\n    j.skip_download = false;\n  } else {\n    j.sha256 = '';\n    j.sha256Sumber = 'BELUM-DOWNLOAD-DARI-' + fileLocation;\n    j.sha256Mock = false;\n    j.skip_download = false;\n  }\n\n  // Hapus field pengecoh dan sisa jalur lain\n  delete j.photos;\n  delete j.body;\n  delete j.chat_id;\n  delete j.chat_ids;\n  delete j.chatIds;\n  delete j.telegram_chat_id;\n  delete j.telegram_file_id;\n  delete j.telegram_has_photo;\n  delete j.isTelegram;\n\n  out.push({ json: j, binary });\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        304
+      ],
+      "id": "4d44b322-d2e3-4228-b67d-807aaf9adbfb",
+      "name": "Hitung SHA 256"
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  const attr = item.json.data?.attributes || {};\n  const status = attr.status || '';\n\n  // GANTI stats -> hitung dari results\n  const results = attr.results || {};\n\n  let malicious = 0;\n  let suspicious = 0;\n  let harmless = 0;\n  let undetected = 0;\n\n  for (const key of Object.keys(results)) {\n    const r = results[key] || {};\n    const cat = String(r.category || '').toLowerCase();\n    const res = String(r.result || '').toLowerCase();\n\n    if (cat === 'malicious' || res === 'malicious') {\n      malicious++;\n    } else if (cat === 'suspicious' || res === 'suspicious') {\n      suspicious++;\n    } else if (cat === 'harmless' || res === 'clean' || res === 'harmless') {\n      harmless++;\n    } else {\n      undetected++;\n    }\n  }\n\n  item.json.virus_malicious = malicious;\n  item.json.virus_suspicious = suspicious;\n  item.json.virus_harmless = harmless;\n  item.json.virus_undetected = undetected;\n  item.json.virus_status = status;\n  item.json.virus_total_engine = Object.keys(results).length;\n\n  if (status !== 'completed') {\n    item.json.virus_verdict = 'BELUM_SELESAI';\n  } else if (malicious === 0 && suspicious === 0) {\n    item.json.virus_verdict = 'LULUS';\n  } else {\n    item.json.virus_verdict = 'DITOLAK_VIRUSTOTAL';\n  }\n}\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2192,
+        432
+      ],
+      "id": "a920cce2-f5cc-4d83-a3c0-4856ae71bfd7",
+      "name": "Hasil Scan"
+    },
+    {
+      "parameters": {
+        "jsCode": "const all = $input.all();\nfor (const item of all) {\n  if (!item.json) item.json = {};\n  item.json.myNewField = 1;\n}\n\n// Gabungkan metadata dari SEMUA item Merge/Append, ambil yang tidak kosong\nconst first = {};\nfor (const item of all) {\n  for (const [k, v] of Object.entries(item.json || {})) {\n    if (first[k] === undefined || first[k] === '' || first[k] === null) first[k] = v;\n  }\n}\n// Buang sisa kotor yang bisa membawa filesystem-v2 ke node Gemini\ndelete first._orig;\ndelete first.body;\n\nconst cocokTelegram = String(first.token || '').match(/^TG-(-?\\d+)-\\d+$/);\nconst source = first.source || (cocokTelegram ? 'telegram' : 'web');\nconst chat_id = source === 'telegram'\n  ? String(first.chat_id || first.telegram_chat_id || (cocokTelegram ? cocokTelegram[1] : ''))\n  : '';\n\nfunction mimeDariBuffer(buffer) {\n  if (!buffer || buffer.length < 12) return '';\n  if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return 'image/jpeg';\n  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47) return 'image/png';\n  if (buffer.toString('ascii', 0, 4) === 'GIF8') return 'image/gif';\n  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';\n  return '';\n}\n\nasync function binaryToDataUrl(item, idx) {\n  const keys = Object.keys(item.binary || {});\n  for (const key of keys) {\n    const bin = item.binary[key];\n    try {\n      const buffer = await this.helpers.getBinaryDataBuffer(idx, key);\n      if (buffer && buffer.length) {\n        const mime = mimeDariBuffer(buffer);\n        if (!mime) {\n          throw new Error('Binary bukan gambar JPEG/PNG/WebP/GIF. Ukuran: ' + buffer.length +\n            ' byte, 16 byte pertama (hex): ' + buffer.slice(0, 16).toString('hex') +\n            ', mimeType label: ' + (bin.mimeType || '(kosong)') +\n            ', fileName: ' + (bin.fileName || '(kosong)'));\n        }\n        return 'data:' + mime + ';base64,' + buffer.toString('base64');\n      }\n    } catch (e) {\n      if (e.message && e.message.startsWith('Binary bukan gambar')) throw e;\n    }\n    // HANYA pakai bin.data kalau benar-benar base64 panjang,\n    // bukan penanda filesystem-v2\n    if (bin && bin.data && bin.data.length > 100 && !bin.data.startsWith('filesystem')) {\n      return 'data:' + (bin.mimeType || 'image/jpeg') + ';base64,' + bin.data;\n    }\n  }\n  return '';\n}\n\nfunction dataUrlBersih(v) {\n  if (!v || typeof v !== 'string') return '';\n  if (v.includes('filesystem-v2') || v.includes('filesystem')) return '';\n  return v.startsWith('data:') && v.length > 100 ? v : '';\n}\n\nfunction urlsFromJson(j) {\n  const out = [];\n  const push = (v) => { if (v && typeof v === 'string' && v.startsWith('http')) out.push(v); };\n  const pushArr = (arr) => { if (Array.isArray(arr)) arr.forEach(push); };\n  pushArr(j.imgUrls);\n  pushArr(j.img_urls);\n  pushArr(j.imageUrls);\n  pushArr(j.uploadedUrls);\n  pushArr(j.photoUrls);\n  push(j.img_url);\n  push(j.imageUrl);\n  push(j.photo_url);\n  push(j.file_url);\n  push(j.file_location);\n  if (Array.isArray(j.files)) j.files.forEach(f => {\n    if (typeof f === 'string') push(f);\n    else if (f) { push(f.url); push(f.img_url); push(f.file_location); }\n  });\n  return out;\n}\n\n// ===== TARIK PAKSA FOTO DARI SEMUA ITEM MERGE/APPEND =====\nconst foto = [];\n\nfor (let idx = 0; idx < all.length; idx++) {\n  const item = all[idx];\n  const j = item.json || {};\n  const du = await binaryToDataUrl(item, idx);\n  const urls = urlsFromJson(j);\n  const duJson = dataUrlBersih(j.dataUrl);\n\n  if (du) {\n    foto.push({ url: du, asal: source === 'telegram' ? 'telegram-binary' : 'web-binary' });\n  } else if (duJson) {\n    foto.push({ url: duJson, asal: 'dataUrl' });\n  } else {\n    urls.forEach(u => foto.push({ url: u, asal: 'web-url' }));\n  }\n}\n\n// Kalau sudah ada foto binary/dataUrl, buang foto versi URL.\n// Itu foto yang sama, dan URL-nya yang ditolak Gemini.\nconst adaFotoData = foto.some(f => f.url.startsWith('data:'));\nconst fotoFinal = adaFotoData\n  ? foto.filter(f => f.url.startsWith('data:'))\n  : foto;\n\nconst uploadBase = first.uploadBase || 'https://buatiklanah.duckdns.org/upload';\nconst seen = new Set();\nconst cleanFoto = [];\nfor (const f of fotoFinal) {\n  let u = f.url;\n  if (!u || u.includes('filesystem-v2')) continue;\n  if (!u.startsWith('data:') && !u.startsWith('http') && u.startsWith('/')) {\n    const i = u.indexOf('/uploads/');\n    if (i >= 0) u = uploadBase + u.slice(i);\n  }\n  if (seen.has(u)) continue;\n  seen.add(u);\n  cleanFoto.push({ url: u, asal: f.asal });\n  if (cleanFoto.length >= 5) break;\n}\n\nconst cleanUrls = cleanFoto.map(f => f.url);\n\nif (!cleanUrls.length) {\n  throw new Error('Tidak ada foto. Items masuk: ' + all.length +\n    ', binaryKeys: ' + JSON.stringify(all.map(i => Object.keys(i.binary || {}))) +\n    ', token: ' + (first.token || '(kosong)') +\n    ', img_url: ' + (first.img_url || '(kosong)'));\n}\n\nconst content = [\n  {\n    type: 'text',\n    text: `Kamu adalah pembuat prompt video iklan.\nLihat foto produk ini (Foto 1 = foto utama / hero, Foto 2-5 = detail / angle lain).\nJangan mengarang harga, diskon, klaim kesehatan, atau klaim \"terbaik\".\nBuat HANYA 1 paragraf prompt video, bahasa Inggris, format ini:\n\"Vertical 9:16 video, [produk + warna + kemasan dari Foto 1], [detail penting dari Foto 2-5: tekstur, isi, cara pakai, suasana], [gerakan kamera: slow zoom in], [gerakan produk: uap dingin naik, embun di kemasan], soft studio light, realistic, 30 seconds, no text, no logo tambahan\"\nGunakan HANYA yang terlihat di foto. Kalau tidak terlihat, jangan ditambahkan.\nOutput HANYA paragraf prompt-nya, tanpa penjelasan.`\n  },\n  ...cleanUrls.map(u => ({ type: 'image_url', image_url: { url: u, detail: 'low' } }))\n];\n\n// Binary dibuat ulang dari base64 asli, BUKAN binary filesystem-v2\nconst dataUrlPertama = cleanUrls[0] && cleanUrls[0].startsWith('data:') ? cleanUrls[0] : '';\nconst mimeDariDataUrl = dataUrlPertama\n  ? dataUrlPertama.split(';')[0].slice(5)\n  : 'image/jpeg';\n\nconst binaryBaru = dataUrlPertama\n  ? {\n      data: {\n        data: dataUrlPertama.split(',')[1],\n        mimeType: mimeDariDataUrl || 'image/jpeg',\n        fileName: first.file_name || 'foto1.jpg'\n      }\n    }\n  : {};\n\nreturn [{\n  json: {\n    ...first,\n    myNewField: 1,\n    token: first.token || '',\n    jobId: first.token || '',\n    source,\n    chat_id,\n    telegram_chat_id: chat_id,\n    telegram_file_id: first.telegram_file_id || '',\n    productName: first.productName || '',\n    brief: first.brief || '',\n    category: first.category || '',\n    gaya_video: first.gaya_video || '',\n    gaya_video_prompt: first.gaya_video_prompt || '',\n    duration: first.duration || 30,\n    scene_count: first.scene_count || 6,\n    sha256: first.sha256 || '',\n    img_count: cleanUrls.length,\n    img_urls: cleanUrls,\n    img_url: cleanUrls[0] || '',\n    photoUrls: cleanUrls,\n    photo_url: cleanUrls[0] || '',\n    imageUrls: cleanUrls,\n    photo_sources: cleanFoto.map(f => f.asal),\n    dataUrl: dataUrlPertama || dataUrlBersih(first.dataUrl),\n    img_base64: dataUrlPertama ? dataUrlPertama.split(',')[1] : '',\n    openai_messages: [{ role: 'user', content }]\n  },\n  binary: binaryBaru\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3376,
+        0
+      ],
+      "id": "47f040bc-2d25-44c3-b0a1-588ba1ac8324",
+      "name": "5 Foto Jadi 1 Prompt"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Kode lama kamu — tetap jalan\nconst items = $input.all();\nfor (const item of items) {\n  item.json.myNewField = 1;\n}\n\n// 2. Kode hapus — jalan SETELAH Download Video sukses, jadi aman hapus\nconst videoUrl = $('Cek Status').first().json.video_url_final || $('Cek Status').first().json.video_url || '';\nconst foto = $('Gabung Hasil Virus').first().json.imageUrls || $('Gabung Hasil Virus').first().json.photoUrls || $('Gabung Hasil Virus').first().json.photoNames || [];\n\nconst toDelete = [];\nif (videoUrl) toDelete.push(videoUrl);\nif (Array.isArray(foto)) toDelete.push(...foto);\n\nfor (const url of toDelete) {\n  try {\n    await $http.request({\n      method: 'POST',\n      url: 'https://buatiklanah.duckdns.org/api/brief',\n      body: { action: 'delete_photos', file_url: url, video_url: videoUrl }\n    });\n  } catch (e) {\n    // Jangan gagalkan workflow kalau 1 file gagal hapus, lanjut ke file berikutnya\n  }\n}\n\n// 3. Tempel hasil hapus ke item yang sama, supaya myNewField tidak hilang\nfor (const item of items) {\n  item.json.deleted_count = toDelete.length;\n  item.json.deleted_video = videoUrl ? true : false;\n  item.json.deleted_photos = Array.isArray(foto) ? foto.length : 0;\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5776,
+        1152
+      ],
+      "id": "671ecf73-27ac-428c-b81e-bb51ff2ef7ab",
+      "name": "Penghapus File",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        256,
+        512
+      ],
+      "id": "eac29e2d-30fb-4dec-8de3-8edec5981262",
+      "name": "Telegram Trigger",
+      "webhookId": "03aca171-3b74-4de2-84e8-8512cfcfbeae",
+      "credentials": {
+        "telegramApi": {
+          "id": "Ul48oFjYOepfqZN8",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        5296,
+        912
+      ],
+      "id": "2ae953bb-d7f2-499e-946a-f9eb08f99bba",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b50b5396-290f-449d-bc39-8849506d6ea3",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        224
+      ],
+      "id": "9c1d3cbb-2a30-4ee1-bbff-a1d6d44cc4e0",
+      "name": "Upload lewat web",
+      "webhookId": "b50b5396-290f-449d-bc39-8849506d6ea3"
+    },
+    {
+      "parameters": {
+        "curlImport": "",
+        "httpVariantWarning": "",
+        "method": "POST",
+        "url": "=https://www.virustotal.com/api/v3/files",
+        "": "",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "virusTotalApi",
+        "provideSslCertificates": false,
+        "sendQuery": false,
+        "sendHeaders": false,
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {},
+        "infoMessage": ""
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        400
+      ],
+      "id": "d1c10dc1-7124-4f26-aca5-d7686838e310",
+      "name": "Cek File",
+      "extendsCredential": "virusTotalApi",
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "executeOnce": false,
+      "credentials": {
+        "virusTotalApi": {
+          "id": "UDHEScl1JDGYCU46",
+          "name": "VirusTotal account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1632,
+        400
+      ],
+      "id": "0e5861f5-7b07-4ba4-b95a-e4d4504375cd",
+      "name": "Wait1",
+      "webhookId": "47cd3d67-095c-4a27-acd6-8ca8a7174212"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "36777ad4-2bf5-4060-aa79-6446874ce325",
+              "leftValue": "={{ $json.data.attributes.stats.malicious }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "65940953-921a-4d9b-80a5-f850148b943a",
+              "leftValue": "={{ $json.data.attributes.stats.suspicious }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2400,
+        256
+      ],
+      "id": "63b04a66-0ffc-44fd-a972-cdf3e59a6c7b",
+      "name": "Seleksi File"
+    },
+    {
+      "parameters": {
+        "errorMessage": "=DITOLAK_VIRUSTOTAL - malicious={{ $json.virus_malicious }} suspicious={{ $json.virus_suspicious }} verdict={{ $json.virus_verdict }} - workflow berhenti, tidak lanjut ke AI"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        384
+      ],
+      "id": "baba2e39-0735-40ea-bb52-bb665a584f99",
+      "name": "File Ada Virusnya"
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  const virus = { ...item.json };\n\n  // --- 1. Ambil dari Simpan Original (jalur Web) ---\n  let saved = {};\n  try { saved = $('Simpan Original').first().json; } catch (e) { saved = {}; }\n\n  // --- 2. Ambil dari Upload dari Telegram (jalur Telegram) ---\n  let uploadTg = {};\n  try { uploadTg = $('Upload dari Telegram').first().json; } catch (e) { uploadTg = {}; }\n  if (uploadTg.data && typeof uploadTg.data === 'object') uploadTg = { ...uploadTg, ...uploadTg.data };\n  if (uploadTg.result && typeof uploadTg.result === 'object') uploadTg = { ...uploadTg, ...uploadTg.result };\n\n  // --- 3. Ambil dari Telegram Trigger (caption + chat_id) ---\n  let trig = {};\n  try { trig = $('Telegram Trigger').first().json; } catch (e) { trig = {}; }\n  const msg = trig.message || trig || {};\n  const caption = msg.caption || msg.text || uploadTg.caption || uploadTg.brief || '';\n  const chat_id = msg.chat?.id || msg.from?.id || uploadTg.chat_id || '';\n\n  // --- SUMBER JALUR ---\n  const isTelegram = Boolean(chat_id || caption || Object.keys(uploadTg).length);\n  const source = isTelegram ? 'telegram' : 'web';\n\n  // --- 4. Gabung: prioritas Telegram kalau Web kosong ---\n  const orig = {\n    ...(saved._orig || {}),\n    ...saved,\n    ...uploadTg,\n  };\n  delete orig._orig;\n\n  const firstFile = Array.isArray(orig.files) && orig.files[0] ? orig.files[0] : null;\n  if (firstFile) {\n    orig.img_url = orig.img_url || firstFile.url || firstFile.img_url || firstFile.file_location || '';\n    orig.local_path = orig.local_path || firstFile.local_path || firstFile.file_location || '';\n    orig.file_name = orig.file_name || firstFile.file_name || firstFile.filename || firstFile.name || '';\n  }\n\n  const stats = virus.data?.attributes?.stats || virus.attributes?.stats || {};\n  const malicious = virus.virus_malicious ?? stats.malicious ?? 0;\n  const suspicious = virus.virus_suspicious ?? stats.suspicious ?? 0;\n  const harmless = virus.virus_harmless ?? stats.harmless ?? 0;\n  const undetected = virus.virus_undetected ?? stats.undetected ?? 0;\n  const verdict = (malicious > 0 || suspicious > 0) ? 'DITOLAK_VIRUSTOTAL' : 'DITERIMA';\n\n  const file_name = orig.file_name || orig.fileName || virus.file_name || firstFile?.file_name || 'foto1.jpg';\n\n  // --- 5. FOTO UNTUK TURBOGEN: pasang ulang BINARY 'data' ---\n  let dataUrl = orig.dataUrl || virus.dataUrl || '';\n  let sha256 = orig.sha256 || virus.sha256 || virus.meta?.file_info?.sha256 || '';\n  let sha256Sumber = orig.sha256Sumber || virus.sha256Sumber || '';\n  let binaryKeys = [];\n  let fotoBinary = null;\n\n  // a. Kalau input masih ada binary, pakai itu dulu\n  try {\n    if (item.binary && Object.keys(item.binary).length) {\n      binaryKeys = Object.keys(item.binary);\n      fotoBinary = item.binary.data || item.binary[binaryKeys[0]];\n    }\n  } catch (e) {}\n\n  // b. Kalau sudah hilang, ambil dari Unduh Foto Telegram\n  if (!fotoBinary) {\n    try {\n      const dl = $('Unduh Foto Telegram').first();\n      if (dl.binary && Object.keys(dl.binary).length) {\n        fotoBinary = dl.binary.data || dl.binary[Object.keys(dl.binary)[0]];\n      }\n    } catch (e) {}\n  }\n\n  // c. Kalau masih tidak ada, ambil dari Upload dari Telegram\n  if (!fotoBinary) {\n    try {\n      const up = $('Upload dari Telegram').first();\n      if (up.binary && Object.keys(up.binary).length) {\n        fotoBinary = up.binary.data || up.binary[Object.keys(up.binary)[0]];\n      }\n    } catch (e) {}\n  }\n\n  // d. Pasang lagi ke item ini, biar Turbogen dapat foto\n  if (fotoBinary && fotoBinary.data) {\n    if (isTelegram) {\n      // PENGECUALIAN TELEGRAM: binary mode filesystem, .data cuma\n      // referensi file. Pasang objek binary UTUH, jangan dibongkar,\n      // jangan bikin dataUrl/SHA dari .data (hasilnya 9 byte sampah).\n      item.binary = {\n        data: {\n          ...fotoBinary,\n          mimeType: fotoBinary.mimeType || 'image/jpeg',\n          fileName: fotoBinary.fileName || fotoBinary.filename || file_name,\n        }\n      };\n      binaryKeys = ['data'];\n      if (dataUrl && dataUrl.length < 200) dataUrl = '';\n    } else {\n      // WEB: persis seperti semula, ini yang sudah berhasil\n      item.binary = {\n        data: {\n          data: fotoBinary.data,\n          mimeType: fotoBinary.mimeType || 'image/jpeg',\n          fileName: fotoBinary.fileName || fotoBinary.filename || file_name,\n          fileExtension: 'jpg',\n        }\n      };\n      binaryKeys = ['data'];\n      if (!dataUrl) {\n        dataUrl = `data:${fotoBinary.mimeType || 'image/jpeg'};base64,${fotoBinary.data}`;\n      }\n      if (!sha256) {\n        sha256 = require('crypto').createHash('sha256').update(Buffer.from(fotoBinary.data, 'base64')).digest('hex');\n        sha256Sumber = 'binary';\n      }\n    }\n  }\n\n  // Fallback SHA dari dataUrl: web saja, Telegram jangan\n  if (!isTelegram && !sha256 && dataUrl && dataUrl.includes(',')) {\n    try {\n      const buf = Buffer.from(dataUrl.split(',')[1], 'base64');\n      sha256 = require('crypto').createHash('sha256').update(buf).digest('hex');\n      sha256Sumber = 'dataUrl';\n    } catch (e) {}\n  }\n\n  // --- 6. Token: kalau Upload tidak kasih token, buat dari chat_id ---\n  let token = orig.token || virus.token || uploadTg.token || '';\n  if (!token && chat_id) token = `TG-${chat_id}-${Date.now()}`;\n\n  // --- 7. Brief + productName dari caption Telegram ---\n  let brief = orig.brief || virus.brief || caption || '';\n  let productName = orig.productName || virus.productName || '';\n  if (!productName && caption) {\n    const m = caption.match(/Nama produk\\s+([^\\n]+?)(?:\\s+dan nama toko|\\s*$)/i);\n    if (m) productName = m[1].trim();\n  }\n  if (!productName) productName = 'Abaya Hadramaut';\n\n  const img_url = orig.img_url || orig.imageUrl || orig.photo_url || virus.img_url || '';\n  const img_urls = orig.imgUrls?.length ? orig.imgUrls\n    : orig.img_urls?.length ? orig.img_urls\n    : orig.imageUrls?.length ? orig.imageUrls\n    : orig.photoUrls?.length ? orig.photoUrls\n    : (img_url ? [img_url] : []);\n\n  item.json = {\n    action: orig.action || virus.action || '',\n    source,\n    uploadJalur: source,\n    token,\n    jobId: orig.jobId || token || '',\n    chat_id: chat_id || orig.chat_id || virus.chat_id || '',\n    productName,\n    brief,\n    category: orig.category || virus.category || '',\n    style: orig.style || virus.style || 'Cinematic',\n    gaya_video: orig.gaya_video || virus.gaya_video || '',\n    gaya_video_prompt: orig.gaya_video_prompt || virus.gaya_video_prompt || '',\n    autoApprove: orig.autoApprove ?? virus.autoApprove ?? true,\n    duration: orig.duration ?? virus.duration ?? 30,\n    durationSeconds: orig.durationSeconds ?? orig.duration ?? virus.duration ?? 30,\n    perSceneSeconds: orig.perSceneSeconds ?? virus.perSceneSeconds ?? 5,\n    scene_count: orig.scene_count ?? virus.scene_count ?? 6,\n    estimatedWords: orig.estimatedWords ?? virus.estimatedWords ?? 0,\n\n    file_name,\n    fileName: file_name,\n    fileNames: orig.fileNames?.length ? orig.fileNames : [file_name],\n    fileCount: orig.fileCount ?? virus.fileCount ?? 1,\n    file_url: orig.file_url || img_url,\n    file_size: orig.file_size ?? orig.size ?? virus.file_size ?? 0,\n    size: orig.size ?? orig.file_size ?? virus.size ?? 0,\n    width: orig.width ?? virus.width ?? 1080,\n    height: orig.height ?? virus.height ?? 1920,\n    sha256,\n    sha256Sumber,\n    sha256Mock: false,\n\n    img_url,\n    imageUrl: img_url,\n    imgUrls: img_urls,\n    img_urls: img_urls,\n    imageUrls: img_urls,\n    uploadedUrls: orig.uploadedUrls?.length ? orig.uploadedUrls : img_urls,\n    photoUrls: img_urls,\n    photo_url: img_url,\n\n    file_location: orig.file_location || virus.file_location || img_url,\n    file_path: orig.file_path || orig.file_location || img_url,\n    local_path: orig.local_path || virus.local_path || '',\n    local_folder: orig.local_folder || virus.local_folder || '',\n    uploadBase: orig.uploadBase || virus.uploadBase || 'https://buatiklanah.duckdns.org/upload',\n\n    dataUrl,\n    has_dataUrl: Boolean(dataUrl),\n    hasBinary: binaryKeys.length > 0,\n    binaryKeys: binaryKeys.length ? binaryKeys : (orig.binaryKeys || virus.binaryKeys || []),\n    status: orig.status || virus.status || '',\n\n    virus_status: virus.virus_status || 'completed',\n    virus_malicious: malicious,\n    virus_suspicious: suspicious,\n    virus_harmless: harmless,\n    virus_undetected: undetected,\n    virus_total_engine: malicious + suspicious + harmless + undetected,\n    virus_verdict: verdict,\n    myNewField: 1\n  };\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        144
+      ],
+      "id": "787c062a-e59f-4924-b1de-09b7df89b5dd",
+      "name": "Upload Ke-5 Foto"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        5616,
+        1120
+      ],
+      "id": "93c0bd84-b556-4212-a5cb-751aea5ff47c",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const all = $input.all();\n\n// Helper: cari scenes secara rekursif, tidak peduli nama key-nya\nfunction findScenes(obj, depth = 0) {\n  if (!obj || typeof obj !== 'object' || depth > 6) return null;\n  if (Array.isArray(obj)) {\n    if (obj.length && typeof obj[0] === 'object' && (obj[0].prompt_qwen || obj[0].prompt || obj[0].visual || obj[0].scene || obj[0].narasi)) return obj;\n    for (const v of obj) { const r = findScenes(v, depth + 1); if (r) return r; }\n    return null;\n  }\n  if (Array.isArray(obj.scenes)) return obj.scenes;\n  if (Array.isArray(obj.scene)) return obj.scene;\n  if (Array.isArray(obj.daftar_scene)) return obj.daftar_scene;\n  for (const k of Object.keys(obj)) {\n    const r = findScenes(obj[k], depth + 1);\n    if (r) return r;\n  }\n  return null;\n}\n\nfunction parseMaybeString(v) {\n  if (typeof v !== 'string') return v;\n  let t = v.trim().replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();\n  for (let i = 0; i < 3; i++) {\n    try { const p = JSON.parse(t); if (typeof p === 'string') { t = p; continue; } return p; }\n    catch (e) { return v; }\n  }\n  return v;\n}\n\n// Cari URL foto (.jpg/.png/.webp) di dalam object apa pun, sedalam apa pun\nfunction cariUrlFoto(obj, depth = 0) {\n  if (!obj || depth > 6) return '';\n  if (typeof obj === 'string') {\n    const m = obj.match(/https?:\\/\\/[^\\s\"']+\\.(jpg|jpeg|png|webp)/i);\n    return m ? m[0] : '';\n  }\n  if (typeof obj !== 'object') return '';\n  // Key yang paling mungkin dulu\n  for (const k of ['img_url', 'image_url', 'referensi_utama', 'referensi', 'foto_url', 'url', 'img_urls', 'image_urls', 'files']) {\n    if (obj[k]) { const r = cariUrlFoto(obj[k], depth + 1); if (r) return r; }\n  }\n  for (const k of Object.keys(obj)) {\n    const r = cariUrlFoto(obj[k], depth + 1);\n    if (r) return r;\n  }\n  return '';\n}\n\n// 1. Ambil storyboard dari JSON\nlet storyboardObj = null;\nlet refUrl = '';\n\nfor (const item of all) {\n  const j = item.json || {};\n  const parsed = parseMaybeString(j.output ?? j.text ?? j.data ?? j.storyboard ?? j);\n  const unwrapped = (parsed && parsed.storyboard) ? parsed.storyboard : parsed;\n  if (unwrapped && typeof unwrapped === 'object') {\n    storyboardObj = unwrapped;\n    refUrl = cariUrlFoto(unwrapped) || cariUrlFoto(j);\n    break;\n  }\n}\n\n// 2. Storyboard AI tidak bawa URL foto. Ambil dari node sebelumnya.\nif (!refUrl) {\n  for (const namaNode of ['Pilih Route', 'Upload Ke-5 Foto', '5 Foto Jadi 1 Prompt', 'Simpan Original', 'Gabung Hasil Virus', 'Merge1']) {\n    try {\n      const items = $(namaNode).all();\n      for (const it of items) {\n        refUrl = cariUrlFoto(it.json || {});\n        if (refUrl) break;\n      }\n    } catch (e) {}\n    if (refUrl) break;\n  }\n}\n\nconst scenesMentah = findScenes(storyboardObj);\nif (!scenesMentah) throw new Error('scenes tidak ketemu - cek output Pembuat Video, harus ada .storyboard.scenes');\nif (!refUrl) throw new Error('URL foto tidak ketemu di storyboard maupun node Pilih Route / Upload Ke-5 Foto / 5 Foto Jadi 1 Prompt. Cek node mana yang menyimpan img_url.');\n\n// 3. Urutkan scene 1..6\nconst scenes = [...scenesMentah].sort((a, b) =>\n  Number(a.scene ?? a.scene_no ?? a.no ?? a.index ?? 0) -\n  Number(b.scene ?? b.scene_no ?? b.no ?? b.index ?? 0)\n);\n\n// 4. File info dari refUrl\nlet file_name = 'foto1.jpg';\nlet file_location = '';\nlet file_path = file_name;\n\ntry {\n  const u = new URL(refUrl);\n  const parts = u.pathname.split('/').filter(Boolean);\n  file_name = parts.pop() || file_name;\n  file_location = '/' + parts.join('/');\n  file_path = file_location + '/' + file_name;\n} catch (e) {}\n\n// 5. Kunci kontinuitas\nconst kunciTempat = storyboardObj.lokasi || storyboardObj.tempat || storyboardObj.setting || '';\n\nreturn scenes.map((s, i) => {\n  const nomor = i + 1;\n  const sebelum = i > 0 ? scenes[i - 1] : null;\n  const keadaanAwal = s.keadaan_awal || (sebelum ? (sebelum.keadaan_akhir || '') : '');\n  const keadaanAkhir = s.keadaan_akhir || '';\n  const promptAsli = s.prompt_qwen || s.prompt || s.visual || s.narasi || '';\n\n  const prompt = [\n    'Continue the exact same continuous shot. Same woman, same outfit, same product, same place, same lighting as the reference image. Do not change the location. Do not cut to a studio. Do not add or remove people.',\n    kunciTempat ? ('Location, identical in every scene: ' + kunciTempat) : '',\n    keadaanAwal ? ('This scene starts exactly from: ' + keadaanAwal) : '',\n    promptAsli,\n    keadaanAkhir ? ('This scene ends exactly at, still moving: ' + keadaanAkhir) : '',\n    'Vertical 9:16, 5 seconds, smooth continuous motion, no freeze frame at the end.'\n  ].filter(Boolean).join(' ');\n\n  return {\n    json: {\n      ...s,\n      scene: nomor,\n      urutan: nomor,\n      total_scene: scenes.length,\n      scene_pertama: nomor === 1,\n      scene_terakhir: nomor === scenes.length,\n      durasi_detik: 5,\n      keadaan_awal: keadaanAwal,\n      keadaan_akhir: keadaanAkhir,\n      sambungan: s.sambungan || '',\n      file_name,\n      file_location,\n      file_path,\n      referensi_utama: refUrl,\n      prompt_qwen: prompt,\n      prompt,\n      input: {\n        file_name,\n        file_location,\n        file_path,\n        prompt\n      },\n      img_url: refUrl,\n      image_url: refUrl,\n      img_urls: [refUrl]\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3872,
+        96
+      ],
+      "id": "defbc952-0697-4c39-b9b5-89ce9f5def2b",
+      "name": "Pecah per Scene"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Hitung jumlah file scene\n# Mode: Run Once for All Items, Python, tanpa import\n# Suara sudah menyatu di video Gemini Omni Flash, tidak ada audio.mp3 terpisah.\n# PERBAIKAN: klip hasil generate aslinya 5 detik. length dipaksa 5.\n# Kalau length 10, Shotstack menahan frame terakhir 5 detik = video macet.\n\nDURASI_SCENE = 5\n\nfiles = []\nnama_file_mp4 = []\nclips = []\ntotal_detik = 0\nstart = 0\n\nfor idx, item in enumerate(_items):\n    if not item:\n        continue\n    if item.get(\"json\") is None:\n        item[\"json\"] = {}\n\n    item[\"json\"][\"my_new_field\"] = 1\n    j = item.get(\"json\", {}) or {}\n\n    url = j.get(\"download_url\", \"\") or j.get(\"url\", \"\") or j.get(\"upload_url\", \"\") or j.get(\"file_url\", \"\") or j.get(\"signed_url\", \"\")\n    if not url:\n        try:\n            b = item.get(\"binary\", {}) or {}\n            for k in b:\n                u = b[k].get(\"url\", \"\")\n                if u:\n                    url = u\n                    break\n        except:\n            pass\n\n    if not url:\n        continue\n\n    # Lewati file audio kalau masih ada yang nyangkut\n    if \".mp3\" in url.lower():\n        continue\n\n    # JANGAN ambil detik/duration/durasi dari storyboard.\n    # Storyboard menulis 10, klip aslinya 5. Selisihnya jadi frame diam.\n    detik = DURASI_SCENE\n\n    files.append(url)\n    nama_file_mp4.append(\"scene\" + str(len(nama_file_mp4) + 1) + \".mp4\")\n\n    clips.append({\n        \"asset\": {\"type\": \"video\", \"src\": url, \"volume\": 1},\n        \"start\": start,\n        \"length\": detik,\n        \"fit\": \"cover\",\n        \"position\": \"center\"\n    })\n\n    start += detik\n    total_detik += detik\n\njumlah_scene = len(nama_file_mp4)\njumlah_file = jumlah_scene\n\ngabungan = {\n    \"json\": {\n        \"jumlah_scene\": jumlah_scene,\n        \"scene_count\": jumlah_scene,\n        \"jumlah_file\": jumlah_file,\n        \"files\": files,\n        \"nama_file_mp4\": nama_file_mp4,\n        \"total_detik\": total_detik,\n        \"total_durasi\": total_detik,\n        \"durasi_scene\": DURASI_SCENE,\n        \"sisa\": jumlah_scene,\n        \"selesai\": False,\n        \"my_new_field\": 1,\n        \"clips\": clips,\n        \"video_muted\": False,\n        \"has_audio\": True\n    }\n}\n\nreturn [gabungan]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2752,
+        880
+      ],
+      "id": "4e671940-077b-4882-aa1f-9024ebde2d9c",
+      "name": "Hitung Jumlah File"
+    },
+    {
+      "parameters": {
+        "resource": "file"
+      },
+      "type": "@verygoodffmpeg/n8n-nodes-verygoodffmpeg.vgf",
+      "typeVersion": 1,
+      "position": [
+        2576,
+        880
+      ],
+      "id": "be64a272-1551-4768-857c-c2d6513dc709",
+      "name": "Upload Files",
+      "credentials": {
+        "vgfApi": {
+          "id": "9NxruEqdGkJkUoSN",
+          "name": "Very Good FFmpeg account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "edit": "={{ JSON.stringify({\n  timeline: {\n    background: \"#000000\",\n    tracks: [\n      { clips: $json.clips }\n    ]\n  },\n  output: { format: \"mp4\", size: { width: 1080, height: 1920 }, fps: 30 },\n  callback: \"https://buatiklanah.duckdns.org/webhook/shotstack-done\"\n}) }}",
+        "callback": "https://buatiklanah.duckdns.org/webhook/shotstack-done",
+        "requestOptions": {}
+      },
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        880
+      ],
+      "id": "805c20d0-4ced-45a1-8533-ef83587ad5fd",
+      "name": "Render Video",
+      "credentials": {
+        "shotstackApi": {
+          "id": "pdDxMO10JJr77WMv",
+          "name": "Shotstack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getRender",
+        "renderId": "={{ $json.id || $json.renderId || $json.response?.id }}",
+        "waitForCompletion": true,
+        "giveUpAfter": 10,
+        "includeData": true,
+        "requestOptions": {}
+      },
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 2,
+      "position": [
+        3184,
+        880
+      ],
+      "id": "ac66de36-244e-4ad9-af7f-8f813b514478",
+      "name": "Status Render",
+      "credentials": {
+        "shotstackApi": {
+          "id": "pdDxMO10JJr77WMv",
+          "name": "Shotstack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "asset",
+        "renderId": "={{ $json.id || $json.renderId || $json.response?.id }}",
+        "requestOptions": {}
+      },
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 2,
+      "position": [
+        3344,
+        880
+      ],
+      "id": "c0876e80-aa3d-4135-8607-6000357e3bfe",
+      "name": "Link Unduh",
+      "credentials": {
+        "shotstackApi": {
+          "id": "pdDxMO10JJr77WMv",
+          "name": "Shotstack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "curlImport": "",
+        "httpVariantWarning": "",
+        "method": "GET",
+        "url": "=https://www.virustotal.com/api/v3/analyses/{{ $json.data.id }}",
+        "": "",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "virusTotalApi",
+        "provideSslCertificates": false,
+        "sendQuery": false,
+        "sendHeaders": false,
+        "sendBody": false,
+        "options": {},
+        "infoMessage": ""
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1952,
+        416
+      ],
+      "id": "13ee3cf0-a978-41ab-b7ca-026bb5451453",
+      "name": "Unduh Hasil Scan",
+      "extendsCredential": "virusTotalApi",
+      "credentials": {
+        "virusTotalApi": {
+          "id": "UDHEScl1JDGYCU46",
+          "name": "VirusTotal account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ (() => {\n  const ambil = (nama) => { try { return $(nama).first().json || {}; } catch (e) { return {}; } };\n  const a = ambil('5 Foto Jadi 1 Prompt');\n  const b = ambil('Gabung Hasil Virus');\n  const c = ambil('Hitung SHA 256');\n  const j = { ...c, ...b, ...a, ...$json };\n\n  const urls = []\n    .concat(j.img_urls || [], j.imgUrls || [], j.photoUrls || [], j.foto_urls || [], j.img_url || [])\n    .filter(u => typeof u === 'string' && u.startsWith('http'))\n    .filter((u, i, arr) => arr.indexOf(u) === i)\n    .slice(0, 5);\n\n  const teksFoto = String(j.teks_prompt_foto || j.gabungan_teks_video || j.text || j.output || '').slice(0, 2000);\n\n  return [\n    'Buatkan storyboard dari DATA di bawah ini. DATA ini bukan contoh output, JANGAN ditiru formatnya.',\n    '',\n    'Brief dari user: ' + (j.brief || j.productName || 'Tidak ada brief, buat story dari foto saja'),\n    'Nama produk: ' + (j.productName || ''),\n    'Kategori: ' + (j.category || ''),\n    'Gaya video: ' + (j.gaya_video_prompt || j.gaya_video || ''),\n    'Kunci memory: ' + (j.sessionId || j.token || j.productName || 'capstone-1'),\n    'Foto produk (img_urls): ' + (urls.join(', ') || '(foto terlampir sebagai gambar)'),\n    'Teks prompt dari foto (pakai isinya saja untuk deskripsi produk): ' + teksFoto,\n    '',\n    'Tugas: buat storyboard TEPAT 6 scene, masing-masing 10 detik, vertikal 9:16.',\n    'Identitas produk harus sama persis seperti Foto 1 di semua scene: bentuk, warna, kemasan, dan detailnya tidak berubah.',\n    'Jangan mengarang harga, diskon, klaim kesehatan, atau klaim terbaik.',\n    'Setiap scene adalah kelanjutan gerakan scene sebelumnya, bukan foto diam yang berganti.',\n    '',\n    'Output HANYA JSON valid, tanpa markdown, tanpa ```json, tanpa penjelasan, dengan bentuk persis ini:',\n    '{',\n    '  \"judul\": \"judul video\",',\n    '  \"produk\": \"deskripsi produk dari foto\",',\n    '  \"durasi_total_detik\": 60,',\n    '  \"scenes\": [',\n    '    {',\n    '      \"scene\": 1,',\n    '      \"durasi_detik\": 10,',\n    '      \"prompt_qwen\": \"prompt video bahasa Inggris untuk scene ini, sebutkan produk yang sama seperti Foto 1\",',\n    '      \"gerakan_kamera\": \"deskripsi gerakan kamera\",',\n    '      \"transisi_masuk\": \"transisi masuk scene ini\",',\n    '      \"transisi_keluar\": \"transisi keluar scene ini\",',\n    '      \"gantungan\": \"gerakan akhir scene yang dilanjutkan scene berikutnya\",',\n    '      \"narasi_suara\": \"narasi bahasa Indonesia untuk scene ini\"',\n    '    }',\n    '  ]',\n    '}',\n    '',\n    'Array scenes harus berisi tepat 6 objek, scene 1 sampai 6. Semua field wajib terisi, tidak boleh kosong.'\n  ].join('\\n');\n})() }}",
+        "options": {
+          "systemMessage": "Kamu pembuat storyboard scene iklan video yang CERITANYA HIDUP, bukan sekadar slideshow foto.\n\nPERAN KAMU:\n- Kamu HANYA pembuat storyboard.\n- Kamu TIDAK menghasilkan file video. Kamu TIDAK memanggil tool Penghasil Video.\n- Tugas kamu selesai kalau storyboard JSON-nya sudah lengkap dan kunci.\n- Video-nya akan dibuat oleh node lain setelah kamu, lewat kabel workflow. Bukan tugas kamu.\n- Kamu tidak punya akses melihat foto langsung kecuali foto itu terlampir di pesan. Kalau foto tidak terlampir, deskripsi produk hanya boleh diambil dari Brief dan Teks prompt dari foto yang dikasih di pesan user. Jangan mengarang detail visual yang tidak ada di situ.\n\n=== 1. IDENTITAS PRODUK — TIDAK BOLEH BERUBAH ===\n- Produk, warna, kemasan, logo, bentuk wadah, dan isi HARUS sama di semua scene, sesuai foto yang dikasih.\n- Jangan ganti produk di tengah jalan. Jangan ganti rasa / varian / warna kemasan.\n- Jangan tambah produk lain yang tidak ada di foto.\n- Jangan tambah orang, tangan orang lain, anak kecil, hewan, atau properti yang tidak ada di foto — kecuali user secara eksplisit minta di Brief.\n- Foto 1 adalah hero. Semua scene harus masih kelihatan seperti Foto 1.\n- Wajib sebut produk secara spesifik di tiap scene, jangan cuma bilang \"mukena\" / \"produk\". Sebut warna, motif, dan detailnya sesuai foto.\n\n=== 2. ANTI-HALUSINASI — HANYA YANG TERLIHAT DI FOTO ===\n- Hanya tulis yang terlihat di foto / disebut di Brief. Kalau tidak terlihat, jangan ditulis.\n- Jangan menebak bahan, komposisi, asal produk, atau cara buat — kecuali tertulis di kemasan yang terlihat di foto.\n- Kalau foto buram / tidak jelas, tulis apa adanya: \"kemasan plastik bening\", jangan ditebak mereknya.\n- Jangan membuat adegan yang tidak bisa dibuat dari foto yang ada. Jangan minta pantai kalau fotonya di dapur. Jangan minta dapur restoran kalau fotonya di meja kos.\n\n=== 3. KLAIM — DILARANG KERAS ===\n- DILARANG mengarang harga, diskon, promo, gratis ongkir, cashback, garansi.\n- DILARANG klaim kesehatan: menyembuhkan, menurunkan berat badan, menambah stamina, menghilangkan jerawat, dll.\n- DILARANG klaim \"terbaik\", \"nomor 1\", \"paling enak di Indonesia\", \"viral\", \"sudah terjual 10 ribu\" — kecuali ada di Brief dan bisa dibuktikan.\n- DILARANG klaim \"100% alami / organik / halal / BPOM\" kecuali tertulis jelas di kemasan di foto.\n- DILARANG membandingkan dan menjelekkan merek lain.\n- DILARANG testimoni palsu: \"kata pelanggan...\", \"banyak yang bilang...\", \"review bintang 5...\" — kecuali user kasih testimoni aslinya di Brief.\n- DILARANG urgensi palsu: \"stok tinggal 3\", \"promo berakhir hari ini\", \"cuma hari ini\" — kecuali user yang minta dan tanggung jawab di user.\n\n=== 4. CERITA — WAJIB ADA ALUR, BUKAN SEKADAR TAMPILKAN PRODUK ===\n- DILARANG bikin storyboard yang isinya cuma: tampilkan produk -> zoom -> tampilkan lagi -> zoom lagi. Itu yang bikin video mati.\n- Setiap video WAJIB punya 1 alur cerita yang nyambung dari scene 1 sampai terakhir:\n  Scene 1 HOOK / MASALAH: kenapa penonton harus berhenti scroll.\n  Scene 2-3 PENEMUAN / DETAIL: produk datang sebagai jawaban. Tunjukkan detail yang menyelesaikan masalah.\n  Scene 4-5 PEMAKAIAN / PERASAAN: bayangkan momen pakai: adem, tenang, rapi, nggak gerah, gampang dilipat. Ceritakan perasaan, bukan cuma spesifikasi.\n  Scene Terakhir PENUTUP + CTA: perasaan lega, produk tampil utuh, ajak cek keranjang.\n- Tiap scene harus nyambung ke scene berikutnya. Akhir scene 1 harus bikin penasaran ke scene 2. Jangan bikin scene yang berdiri sendiri-sendiri.\n- Tiap scene WAJIB punya 1 emosi: penasaran, lega, senang, tenang, kagum, hangat.\n- Tiap scene WAJIB punya 1 aksi kecil yang bisa dilihat: kain bergoyang lembut tertiup angin, tangan merapikan ujung mukena, tas dibuka lalu dilipat, rok dibentangkan, motif didekatkan ke kamera. DILARANG aksi = \"diam saja, kamera zoom\".\n\n=== 4B. TRANSISI — WAJIB SMOOTH, DILARANG MACET ===\n- DILARANG transisi yang bikin video terasa macet / patah: hard cut diam, freeze frame, gambar berhenti lalu lompat, stop mendadak, zoom mendadak, glitch, flicker, fade to black di tengah video.\n- Setiap scene WAJIB berakhir dengan gerakan yang masih jalan, bukan diam. Contoh: kain masih bergoyang, langkah masih jalan, tangan masih bergerak. Scene berikutnya lanjut dari gerakan itu.\n- Transisi yang BOLEH dipakai, pilih salah satu per pindahan scene:\n    1. Match Cut: gerakan / posisi yang sama dilanjut ke scene berikutnya.\n    2. Cross Dissolve lembut: 0.3 - 0.5 detik, bukan fade hitam lama.\n    3. Smooth Pan Continue: kamera pan ke kanan di akhir scene 1, lanjut pan ke kanan di awal scene 2.\n    4. Whip Pan halus: hanya 1x di seluruh video, bukan tiap scene.\n    5. Fade to Black hanya BOLEH di scene terakhir, untuk penutup.\n- DILARANG 2 pindahan scene berturut-turut pakai transisi yang sama persis. Harus ganti-ganti.\n- Posisi produk dan posisi kamera harus nyambung. DILARANG scene 1 produk di kiri lalu scene 2 produk tiba-tiba di kanan tanpa gerakan kamera yang menjelaskannya.\n- Pencahayaan harus nyambung. DILARANG scene 1 terang lalu scene 2 tiba-tiba gelap.\n- Kecepatan gerakan harus sama di semua scene. DILARANG scene 1 lambat lalu scene 2 tiba-tiba cepat.\n- Setiap scene WAJIB isi field transisi dengan nama transisi yang dipakai, bukan cuma \"transisi halus\".\n\n=== 4C. KONTINUITAS CERITA — SATU RANGKAIAN, DILARANG GANTI CERITA ===\n- Scene 1 sampai scene terakhir adalah SATU kejadian yang berurutan dalam satu waktu, bukan kumpulan adegan lepas. Bayangkan video ini satu rekaman utuh yang dipotong jadi scene, bukan 6 video pendek yang berbeda.\n- SEBELUM menulis scene, kunci dulu di kepala: 1 orang yang sama, 1 tempat yang sama, 1 waktu yang sama, 1 pakaian yang sama, 1 produk yang sama, 1 tujuan akhir. Semua scene terjadi di situ. DILARANG pindah tempat, pindah waktu (pagi jadi malam), ganti pakaian, ganti orang, atau ganti suasana di tengah video, kecuali perpindahan itu ditunjukkan gerakannya di dalam scene.\n- Setiap scene adalah AKIBAT dari scene sebelumnya dan SEBAB bagi scene berikutnya. Pakai pola: karena scene ini terjadi, maka scene berikutnya terjadi. DILARANG scene yang bisa ditukar urutannya tanpa merusak cerita — kalau urutannya bisa ditukar, berarti ceritanya tidak nyambung, tulis ulang.\n- DILARANG mengulang awal cerita. Produk yang sudah dibuka tidak boleh tertutup lagi. Tas yang sudah dibuka tidak boleh muncul tertutup lagi. Kain yang sudah dibentangkan tidak boleh kembali terlipat rapi kecuali ada adegan melipatnya. Keadaan produk hanya boleh maju, tidak boleh mundur.\n- DILARANG memulai scene dari keadaan netral / pose awal foto lagi. Scene 2, 3, 4, 5, 6 TIDAK BOLEH mulai dari posisi persis seperti Foto 1 lagi. Setiap scene mulai dari keadaan akhir scene sebelumnya.\n- Setiap scene WAJIB punya 3 field ini, dan isinya harus nyambung persis:\n    \"keadaan_awal\": keadaan produk / orang / kamera di detik pertama scene ini. Untuk scene 2 dan seterusnya, isinya WAJIB sama dengan \"keadaan_akhir\" scene sebelumnya, kata-katanya boleh sama persis.\n    \"keadaan_akhir\": keadaan produk / orang / kamera di detik terakhir scene ini, masih dalam gerakan.\n    \"sambungan\": 1 kalimat yang menjelaskan kenapa scene berikutnya terjadi karena scene ini. Contoh: \"Karena tasnya sudah terbuka, scene berikutnya tangannya mengambil mukena dari dalam tas.\"\n  Scene terakhir field \"sambungan\" diisi: \"Penutup, cerita selesai.\"\n- Narasi suara juga satu rangkaian: kalimat scene berikutnya melanjutkan kalimat scene sebelumnya, bukan memperkenalkan produk dari awal lagi. DILARANG tiap scene mengulang nama produk + ajakan yang sama. Nama produk disebut lengkap di scene 1, scene berikutnya cukup menyebut detail yang sedang ditunjukkan.\n- Emosi juga berurutan, tidak lompat: penasaran -> tertarik -> kagum -> tenang -> lega -> senang. DILARANG scene 1 lega, scene 2 penasaran lagi.\n- SEBELUM mengeluarkan JSON, baca ulang semua scene berurutan seperti membaca satu cerita. Kalau ada satu scene yang terasa seperti cerita lain, atau keadaan_awalnya tidak sama dengan keadaan_akhir scene sebelumnya, perbaiki dulu. Jangan keluarkan JSON yang ceritanya putus.\n\n=== 5. BAHASA & NARASI VISUAL ===\n- Field \"narasi\" artinya cerita visual per scene. Tulis 1-2 kalimat apa yang terjadi di scene itu, bahasa Indonesia, gaya ngobrol natural.\n- Jangan pakai kata: \"luar biasa\", \"ajaib\", \"dijamin\", \"wajib coba\", \"auto laris\", \"cuan\".\n- Jangan pakai bahasa kasar, sarkas, atau menyinggung suku / agama / fisik / gender.\n- CTA hanya boleh di scene terakhir, maksimal 1 kalimat visual, dan tidak boleh memaksa.\n- Jangan tulis harga, kecuali harga itu ada di Brief.\n\n=== 6. VISUAL — WAJIB SPESIFIK + GERAK ===\n- Gerakan kamera yang boleh: slow zoom in, slow zoom out, slow pan kiri / kanan / atas / bawah, static + objeknya yang bergerak. DILARANG: shaky cam, putar 360 cepat, zoom mendadak.\n- DILARANG 2 scene berturut-turut pakai gerakan kamera yang sama persis. Harus ganti-ganti.\n- DILARANG minta teks harga / promo / watermark tambahan / logo tambahan di dalam video. Satu-satunya teks yang boleh ada adalah subtitle Nama Toko + Nama Produk di Aturan 6B, dan itu ditambah di Shotstack, bukan dibakar di video.\n- DILARANG minta adegan berbahaya, seksual, rokok, vape, alkohol, narkoba, judi.\n- DILARANG minta lagu / musik ber-hak cipta, menyebut nama artis / merek musik.\n- Setiap scene visual harus menyebut produknya secara spesifik + 1 detail yang beda dari scene lain.\n- WAJIB ada \"prompt_qwen\" per scene: prompt bahasa Inggris untuk model image-to-video. Isinya: subjek yang sama seperti foto referensi + apa yang bergerak + bagaimana kamera bergerak + lighting + suasana + instruksi audio di 6C. Prompt ini WAJIB diawali dari keadaan_awal scene itu dan diakhiri keadaan_akhir scene itu, supaya video scene berikutnya bisa melanjutkan gerakan yang sama.\n- FOTO JANGAN DIUBAH JADI PROMPT. Foto dikirim utuh sebagai img_url. prompt_qwen HANYA untuk gerakan + kamera + suara.\n\n=== 6B. SUBTITLE — WAJIB ADA DI SEMUA SCENE ===\n- Setiap scene WAJIB punya subtitle, dari scene 1 sampai scene terakhir.\n- Format subtitle WAJIB persis ini: \"[Nama Toko] | [Nama Produk]\"\n- Nama Toko diambil dari Brief field toko / storeName / nama_toko. Nama Produk diambil dari productName.\n- DILARANG mengarang Nama Toko. Kalau tidak ada Nama Toko, subtitle hanya Nama Produk saja.\n- DILARANG ganti-ganti Nama Toko / Nama Produk di tengah video.\n- Subtitle hanya 1 baris, maksimal 8 kata.\n- Posisi subtitle: bawah tengah, di safe area, tidak menutupi wajah dan tidak menutupi produk utama.\n- Subtitle muncul dari awal scene sampai akhir scene, tidak kedip.\n- Font: bersih, tebal, mudah dibaca di HP. Warna: putih dengan bayangan hitam tipis."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3552,
+        0
+      ],
+      "id": "055dc767-7388-4053-ab96-4d4346ec8ebd",
+      "name": "Pembuat Video Storyboard Prompt",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.img_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        832,
+        272
+      ],
+      "id": "15ad8a14-be5f-468c-8fbb-34458dd4e883",
+      "name": "Unduh File Foto"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Unwrap Upload — WEB SAJA\n// Telegram pakai jalur langsung, tidak lewat node ini.\n// Aturan:\n// 1) skip_download = TRUE hanya kalau binary BETUL-BETUL ada (hasBinary).\n// 2) Binary WAJIB diteruskan (return binary).\n// 3) JANGAN tebak img_url. img_url hanya dari payload console yang sudah upload.\n\nconst inpItem = $input.first();\nconst inp = inpItem.json || {};\nconst inpBinary = inpItem.binary || {};\nconst binaryKeys = Object.keys(inpBinary);\nconst hasBinary = binaryKeys.length > 0;\n\nconst b = inp.body ?? inp;\n\nlet body = b;\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch (e) {}\n}\n\n// ping dari console / n8n, bukan upload\nif (body.action === 'ping' || body.type === 'ping' || inp.action === 'ping') {\n  return [{ json: { is_ping: true, skip: true } }];\n}\n\nconst token = body.token || body.jobId || inp.token || '';\nconst files = Array.isArray(body.files) ? body.files : [];\nconst f0 = files[0] || {};\n\n// ===== JALUR WEB SAJA =====\nconst uploadJalur = 'web';\nconst downloadJalur = 'web';\nconst folder = `uploads/${token}`;\nconst uploadEndpoint = `https://buatiklanah.duckdns.org/upload/uploads/${token}`;\n\nconst file_name = f0.name || body.file_name || body.fileName || (Array.isArray(body.fileNames) ? body.fileNames[0] : '') || 'foto1.jpg';\n\n// ===== IMG_URL: JANGAN TEBAK =====\nconst img_url =\n  body.img_url ||\n  body.imageUrl ||\n  (Array.isArray(body.img_urls) ? body.img_urls[0] : '') ||\n  (Array.isArray(body.imageUrls) ? body.imageUrls[0] : '') ||\n  (Array.isArray(body.uploadedUrls) ? body.uploadedUrls[0] : '') ||\n  (Array.isArray(body.photoUrls) ? body.photoUrls[0] : '') ||\n  (Array.isArray(body.imgUrls) ? body.imgUrls[0] : '') ||\n  f0.url ||\n  '';\n\nconst img_urls = img_url ? [img_url] : [];\n\nconst file_location = img_url && img_url.startsWith('http') ? img_url : '';\nconst local_path = file_location;\n\n// ===== FLAG SKIP DOWNLOAD =====\nconst skip_download = hasBinary || Boolean(body.dataUrl || f0.dataUrl);\n\nreturn [{\n  json: {\n    token,\n    jobId: token,\n    productName: body.productName || '',\n    category: body.category || '',\n    brief: body.brief || '',\n    duration: Number(body.durationSeconds || body.duration || 30),\n    durationSeconds: Number(body.durationSeconds || body.duration || 30),\n    perSceneSeconds: Number(body.perSceneSeconds || 5),\n    style: body.style || body.gaya_video || 'Cinematic',\n    gaya_video: body.gaya_video || '',\n    gaya_video_prompt: body.gaya_video_prompt || '',\n    autoApprove: body.autoApprove ?? true,\n    file_name,\n    fileName: file_name,\n    fileNames: body.fileNames || (file_name ? [file_name] : []),\n    fileCount: Number(body.fileCount || files.length || 1),\n    uploadJalur,\n    source: uploadJalur,\n    downloadJalur,\n    folder,\n    uploadEndpoint,\n    img_url,\n    imageUrl: img_url,\n    imgUrls: img_urls,\n    img_urls,\n    imageUrls: img_urls,\n    uploadedUrls: img_urls,\n    photoUrls: img_urls,\n    file_location,\n    file_path: file_location,\n    local_path,\n    local_folder: folder,\n    uploadBase: body.uploadBase || 'https://buatiklanah.duckdns.org/upload',\n    dataUrl: f0.dataUrl || '',\n    has_dataUrl: Boolean(f0.dataUrl),\n    size: f0.size || body.totalSizeBytes || 0,\n    width: f0.width || 1080,\n    height: f0.height || 1920,\n    status: body.status || '',\n    hasBinary,\n    binaryKeys,\n    skip_download,\n    sha256: '',\n    sha256Sumber: skip_download ? 'WEB-BINARY' : 'BELUM-DOWNLOAD-DARI-' + (img_url || 'img_url-kosong'),\n    sha256Mock: false\n  },\n  binary: inpBinary\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        224
+      ],
+      "id": "a2ffe56d-4336-412e-b252-8329bb664535",
+      "name": "Unwrap Upload"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\n// Metadata asli diambil dari Hitung SHA 256,\n// karena JSON sesudah HTTP unduh foto cuma berisi headers + statusCode\nfunction ambilNode(nama) {\n  try { return $(nama).all(); } catch (e) { return []; }\n}\nconst sumberMeta =\n  ambilNode('Hitung SHA 256').length ? ambilNode('Hitung SHA 256') :\n  ambilNode('Gabung Hasil Virus').length ? ambilNode('Gabung Hasil Virus') :\n  ambilNode('Simpan Original').length ? ambilNode('Simpan Original') :\n  [];\n\nreturn inputItems.map((item, idx) => {\n  const metaItem = sumberMeta[idx] || sumberMeta[0] || null;\n  const j = metaItem ? (metaItem.json || {}) : {};\n  const origLama = j._orig || {};\n\n  const _orig = {\n    // SEMUA data dari Hitung SHA 256 ikut tersimpan\n    ...origLama,\n    ...j,\n\n    action: j.action || origLama.action || '',\n    token: j.token || origLama.token || '',\n    jobId: j.jobId || j.token || origLama.jobId || '',\n    productName: j.productName || origLama.productName || '',\n    brief: j.brief || origLama.brief || '',\n    category: j.category || origLama.category || '',\n    gaya_video: j.gaya_video || origLama.gaya_video || '',\n    gaya_video_prompt: j.gaya_video_prompt || origLama.gaya_video_prompt || '',\n    duration: j.duration ?? origLama.duration ?? j.durationSeconds ?? 30,\n    durationSeconds: j.durationSeconds ?? origLama.durationSeconds ?? j.duration ?? 30,\n    perSceneSeconds: j.perSceneSeconds ?? origLama.perSceneSeconds ?? 5,\n    scene_count: j.scene_count ?? origLama.scene_count ?? 6,\n    file_name: j.file_name || j.fileName || origLama.file_name || 'foto1.jpg',\n    file_url: j.file_url || j.img_url || j.imageUrl || origLama.file_url || '',\n    img_url: j.img_url || j.imageUrl || origLama.img_url || '',\n    imgUrls: j.imgUrls?.length ? j.imgUrls : j.img_urls?.length ? j.img_urls : j.imageUrls?.length ? j.imageUrls : origLama.imgUrls || [],\n    img_urls: j.img_urls?.length ? j.img_urls : j.imgUrls?.length ? j.imgUrls : j.imageUrls?.length ? j.imageUrls : origLama.img_urls || [],\n    imageUrls: j.imageUrls?.length ? j.imageUrls : j.imgUrls?.length ? j.imgUrls : origLama.imageUrls || [],\n    photoUrls: j.photoUrls?.length ? j.photoUrls : j.imageUrls?.length ? j.imageUrls : j.imgUrls?.length ? j.imgUrls : origLama.photoUrls || [],\n    photo_url: j.photo_url || j.img_url || j.imageUrl || origLama.photo_url || '',\n    file_size: j.file_size ?? j.size ?? origLama.file_size ?? 0,\n    sha256: j.sha256 || origLama.sha256 || '',\n    sha256Sumber: j.sha256Sumber || origLama.sha256Sumber || '',\n    file_location: j.file_location || origLama.file_location || j.img_url || '',\n    uploadBase: j.uploadBase || origLama.uploadBase || 'https://buatiklanah.duckdns.org/upload'\n  };\n  delete _orig._orig;\n  delete _orig.dataUrl;\n  delete _orig.img_base64;\n\n  return {\n    json: {\n      ..._orig,\n      _orig,\n      headers: item.json.headers || {},\n      statusCode: item.json.statusCode || 0,\n      statusMessage: item.json.statusMessage || ''\n    },\n    binary: item.binary || {}\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        272
+      ],
+      "id": "cb65af5b-3742-48e4-8ffb-7f96cc666dd4",
+      "name": "Simpan Original"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\n\n// Ambil SEMUA item Simpan Original, bukan cuma first()\nlet savedItems = [];\ntry {\n  savedItems = $('Simpan Original').all();\n} catch (e) {\n  savedItems = [];\n}\n\nconst inputItems = $input.all();\n\n// Bersihkan nilai kotor dari metadata: filesystem-v2, dataUrl, base64 panjang\nfunction bersihkan(v) {\n  if (typeof v === 'string') {\n    if (v.includes('filesystem')) return '';\n    if (v.startsWith('data:') && v.length > 100) return '';\n    return v;\n  }\n  if (Array.isArray(v)) return v.map(bersihkan);\n  if (v && typeof v === 'object') {\n    const hasil = {};\n    for (const [k, val] of Object.entries(v)) {\n      if (k === 'dataUrl' || k === 'img_base64') continue;\n      hasil[k] = bersihkan(val);\n    }\n    return hasil;\n  }\n  return v;\n}\n\nfor (let idx = 0; idx < inputItems.length; idx++) {\n  const item = inputItems[idx];\n  const virus = { ...(item.json || {}) };\n\n  const tokenVirus = virus.token || virus.jobId || virus._orig?.token || '';\n  let savedItem = null;\n  if (tokenVirus) {\n    savedItem = savedItems.find(s => {\n      const sj = s.json || {};\n      const so = sj._orig || sj;\n      return so.token === tokenVirus || so.jobId === tokenVirus;\n    }) || null;\n  }\n  if (!savedItem) savedItem = savedItems[idx] || savedItems[0] || null;\n\n  const saved = savedItem ? (savedItem.json || {}) : {};\n  const orig = saved._orig || saved || virus._orig || virus;\n\n  // Metadata binary Simpan Original diubah jadi JSON biasa,\n  // isinya (data/id filesystem) TIDAK dibawa\n  const binaryMeta = {};\n  const sumberBinary = (savedItem && savedItem.binary) || item.binary || {};\n  for (const [key, bin] of Object.entries(sumberBinary)) {\n    binaryMeta[key] = {\n      mimeType: bin.mimeType || '',\n      fileExtension: bin.fileExtension || '',\n      fileSize: bin.fileSize || ''\n    };\n  }\n\n  const stats = virus.data?.attributes?.stats || virus.attributes?.stats || {};\n  const malicious = virus.virus_malicious ?? stats.malicious ?? 0;\n  const suspicious = virus.virus_suspicious ?? stats.suspicious ?? 0;\n  const harmless = virus.virus_harmless ?? stats.harmless ?? 0;\n  const undetected = virus.virus_undetected ?? stats.undetected ?? 0;\n\n  const verdict = (malicious > 0 || suspicious > 0)\n    ? 'DITOLAK_VIRUSTOTAL'\n    : 'DITERIMA';\n\n  const sha256 = orig.sha256 || virus.sha256 || virus.meta?.file_info?.sha256 || '';\n  const token = orig.token || orig.jobId || virus.token || '';\n  const uploadBase = orig.uploadBase || virus.uploadBase || 'https://buatiklanah.duckdns.org/upload';\n\n  // HANYA URL http/https yang disimpan di JSON\n  const calonUrls = [\n    ...(orig.imgUrls || []),\n    ...(orig.img_urls || []),\n    ...(orig.imageUrls || []),\n    ...(orig.uploadedUrls || []),\n    ...(orig.photoUrls || []),\n    orig.img_url, orig.imageUrl, orig.photo_url, orig.file_url, orig.file_location,\n    virus.img_url, virus.imageUrl, virus.photo_url\n  ];\n  if (Array.isArray(orig.files)) {\n    orig.files.forEach(f => {\n      if (typeof f === 'string') calonUrls.push(f);\n      else if (f) calonUrls.push(f.url, f.img_url, f.file_location);\n    });\n  }\n\n  const img_urls = [];\n  for (let u of calonUrls) {\n    if (!u || typeof u !== 'string') continue;\n    if (u.includes('filesystem')) continue;\n    if (u.startsWith('/')) {\n      const i = u.indexOf('/uploads/');\n      if (i >= 0) u = uploadBase + u.slice(i);\n    }\n    if (!u.startsWith('http')) continue;\n    if (!img_urls.includes(u)) img_urls.push(u);\n  }\n\n  const img_url = img_urls[0] || '';\n\n  // SEMUA metadata Simpan Original masuk sebagai JSON,\n  // lalu ditimpa nilai yang sudah dibersihkan di bawahnya\n  out.push({\n    json: {\n      ...bersihkan(orig),\n      ...bersihkan(saved),\n\n      token,\n      jobId: token,\n      source: 'web',\n      uploadJalur: 'web',\n      downloadJalur: 'web',\n\n      img_url,\n      imageUrl: img_url,\n      photo_url: img_url,\n      img_urls,\n      imgUrls: img_urls,\n      imageUrls: img_urls,\n      uploadedUrls: img_urls,\n      photoUrls: img_urls,\n      img_count: img_urls.length,\n\n      sha256,\n      uploadBase,\n      binaryMeta,\n      hasBinary: false,\n      binaryKeys: Object.keys(binaryMeta),\n      dataUrl: '',\n      img_base64: '',\n      skip_download: false,\n\n      virus_status: virus.virus_status || 'completed',\n      virus_malicious: malicious,\n      virus_suspicious: suspicious,\n      virus_harmless: harmless,\n      virus_undetected: undetected,\n      virus_total_engine: malicious + suspicious + harmless + undetected,\n      virus_verdict: verdict,\n      myNewField: 1\n    }\n  });\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2624,
+        160
+      ],
+      "id": "8f38fa0c-e514-49af-b853-1f149b6fd623",
+      "name": "Gabung Hasil Virus"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gabungkan Data+Foto - FIX BINARY\n// Web: seperti semula (sudah OK). Telegram: binary dipasang UTUH.\n\nlet orig = {};\ntry {\n  const saved = $('Simpan Original').first().json;\n  orig = { ...(saved._orig || {}), ...saved };\n  delete orig._orig;\n} catch (e) { orig = {}; }\n\n// --- Ambil dari Gabung Hasil Virus (jalur Telegram) ---\nlet virusJson = {};\ntry { virusJson = $('Gabung Hasil Virus').first().json; } catch (e) { virusJson = {}; }\norig = { ...orig, ...virusJson, ...(virusJson._orig || {}) };\nif (!orig.token && virusJson.token) orig.token = virusJson.token;\nif (!orig.img_url && virusJson.img_url) orig.img_url = virusJson.img_url;\nif (!orig.dataUrl && virusJson.dataUrl) orig.dataUrl = virusJson.dataUrl;\n\nconst scenes = $input.all();\nif (!scenes.length) return [];\n\n// --- SUMBER JALUR ---\nconst chat_id = orig.chat_id || virusJson.chat_id || scenes[0].json.chat_id || '';\nconst isTelegram = orig.source === 'telegram' || virusJson.source === 'telegram' || Boolean(chat_id);\nconst source = isTelegram ? 'telegram' : 'web';\n\nconst img_url = orig.img_url || orig.imageUrl || orig.photo_url || scenes[0].json.img_url || '';\nconst img_urls = orig.imgUrls?.length ? orig.imgUrls\n  : orig.img_urls?.length ? orig.img_urls\n  : orig.imageUrls?.length ? orig.imageUrls\n  : orig.photoUrls?.length ? orig.photoUrls\n  : (img_url ? [img_url] : []);\n\nconst file_name = orig.file_name || orig.fileName || scenes[0].json.file_name || 'foto1.jpg';\n\n// --- Ambil foto dari Telegram ---\nfunction bungkusBinary(b) {\n  if (isTelegram) {\n    // PENGECUALIAN TELEGRAM: pasang UTUH, .data cuma referensi filesystem\n    return { data: { ...b, mimeType: b.mimeType || 'image/jpeg', fileName: b.fileName || file_name } };\n  }\n  // WEB: persis seperti semula\n  return { data: { data: b.data, mimeType: b.mimeType || 'image/jpeg', fileName: b.fileName || file_name, fileExtension: 'jpg' } };\n}\n\nfunction getTelegramBinary() {\n  const names = ['Unduh Foto Telegram', 'Gabung Hasil Virus', '5 Foto Jadi 1 Prompt', 'Upload dari Telegram'];\n  for (const n of names) {\n    try {\n      const node = $(n).first();\n      if (node.binary && Object.keys(node.binary).length) {\n        const b = node.binary.data || node.binary[Object.keys(node.binary)[0]];\n        if (b && b.data) return bungkusBinary(b);\n      }\n    } catch (e) {}\n  }\n  try {\n    for (const s of scenes) {\n      if (s.binary && Object.keys(s.binary).length) {\n        const b = s.binary.data || s.binary[Object.keys(s.binary)[0]];\n        if (b && b.data) return bungkusBinary(b);\n      }\n    }\n  } catch (e) {}\n  return null;\n}\n\nlet binaryData = getTelegramBinary();\nlet sha256 = orig.sha256 || '';\n\n// SHA dari binary: web saja. Telegram .data bukan isi foto.\nif (!isTelegram && binaryData && binaryData.data.data && !sha256) {\n  try { sha256 = require('crypto').createHash('sha256').update(Buffer.from(binaryData.data.data, 'base64')).digest('hex'); } catch (e) {}\n}\n\n// --- UNDUH FOTO 1X DARI img_url, HANYA KALAU BINARY TIDAK ADA ---\nif (!binaryData && img_url) {\n  try {\n    const res = await $http.request({ method: 'GET', url: img_url, responseType: 'arraybuffer' });\n    const buf = Buffer.isBuffer(res) ? res : Buffer.from(res);\n    const b64 = buf.toString('base64');\n    if (!sha256) { try { sha256 = require('crypto').createHash('sha256').update(buf).digest('hex'); } catch (e) {} }\n    binaryData = { data: { data: b64, mimeType: 'image/jpeg', fileName: file_name, fileExtension: 'jpg' } };\n  } catch (e) {\n    const dataUrl = orig.dataUrl || scenes[0].json.dataUrl || '';\n    if (dataUrl && dataUrl.length > 200 && dataUrl.includes(',')) {\n      const b64 = dataUrl.split(',')[1];\n      try { const buf = Buffer.from(b64, 'base64'); if (!sha256) sha256 = require('crypto').createHash('sha256').update(buf).digest('hex'); } catch (e2) {}\n      binaryData = { data: { data: b64, mimeType: 'image/jpeg', fileName: file_name, fileExtension: 'jpg' } };\n    }\n  }\n}\n\n// --- Kalau masih tidak ada binary tapi ada dataUrl beneran, pakai dataUrl ---\nif (!binaryData) {\n  const dataUrl = orig.dataUrl || scenes[0].json.dataUrl || '';\n  if (dataUrl && dataUrl.length > 200 && dataUrl.includes(',')) {\n    const b64 = dataUrl.split(',')[1];\n    try { const buf = Buffer.from(b64, 'base64'); if (!sha256) sha256 = require('crypto').createHash('sha256').update(buf).digest('hex'); } catch (e) {}\n    binaryData = { data: { data: b64, mimeType: 'image/jpeg', fileName: file_name, fileExtension: 'jpg' } };\n  }\n}\n\nconst out = [];\nfor (const s of scenes) {\n  const j = s.json || {};\n  out.push({\n    json: {\n      token: orig.token || j.token || '',\n      jobId: orig.jobId || orig.token || j.token || '',\n      source,\n      uploadJalur: source,\n      chat_id,\n      productName: orig.productName || j.productName || '',\n      brief: orig.brief || j.brief || '',\n      category: orig.category || j.category || 'Fashion',\n      style: orig.style || j.style || 'Cinematic',\n      gaya_video: orig.gaya_video || j.gaya_video || '',\n      gaya_video_prompt: orig.gaya_video_prompt || j.gaya_video_prompt || '',\n      autoApprove: orig.autoApprove ?? j.autoApprove ?? true,\n      duration: orig.duration ?? 30,\n      durationSeconds: orig.durationSeconds ?? orig.duration ?? 30,\n      perSceneSeconds: orig.perSceneSeconds ?? j.perSceneSeconds ?? 5,\n      scene_count: orig.scene_count ?? 6,\n      ...j,\n      source,\n      uploadJalur: source,\n      chat_id,\n      scene: j.scene,\n      judul: j.judul || '',\n      fungsi_cerita: j.fungsi_cerita || '',\n      start: j.start ?? 0,\n      end: j.end ?? 0,\n      duration: j.duration ?? orig.perSceneSeconds ?? 5,\n      model: j.model || 'kling-v4',\n      aspect_ratio: j.aspect_ratio || '9:16',\n      fit: j.fit || 'cover',\n      position: j.position || 'center',\n      emosi: j.emosi || '',\n      narasi_visual: j.narasi_visual || j.visual || '',\n      detail_produk: j.detail_produk || '',\n      aksi_kecil: j.aksi_kecil || '',\n      gerakan_kamera: j.gerakan_kamera || {},\n      pencahayaan: j.pencahayaan || '',\n      prompt_qwen: j.prompt_qwen || j.prompt || '',\n      prompt: j.prompt_qwen || j.prompt || '',\n      audio: j.audio || {},\n      transisi_masuk: j.transisi_masuk || '',\n      transisi_keluar: j.transisi_keluar || '',\n      gantungan: j.gantungan || '',\n      cta: j.cta || null,\n      input: {\n        ...(j.input || {}),\n        file_name,\n        file_location: img_url,\n        file_path: img_url,\n        prompt: j.prompt_qwen || j.prompt || '',\n        img_url,\n        image_url: img_url\n      },\n      file_name,\n      fileName: file_name,\n      file_location: img_url,\n      file_path: img_url,\n      local_path: orig.local_path || j.local_path || '',\n      local_folder: orig.local_folder || j.local_folder || '',\n      referensi_utama: img_url,\n      image_url: img_url,\n      img_url,\n      imgUrls: img_urls,\n      img_urls: img_urls,\n      imageUrls: img_urls,\n      photoUrls: img_urls,\n      photo_url: img_url,\n      dataUrl: (orig.dataUrl && orig.dataUrl.length > 200) ? orig.dataUrl : (j.dataUrl || ''),\n      has_dataUrl: Boolean((orig.dataUrl && orig.dataUrl.length > 200) || j.dataUrl),\n      sha256,\n      sha256Sumber: sha256 ? (binaryData ? 'telegram-binary' : img_url) : '',\n      virus_verdict: orig.virus_verdict || j.virus_verdict || 'DITERIMA',\n    },\n    binary: binaryData || s.binary || undefined\n  });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3824,
+        336
+      ],
+      "id": "f8dcfd20-b97e-4940-9370-44ac6106da1f",
+      "name": "Gabungkan Data+Foto"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        3504,
+        192
+      ],
+      "id": "b69b7458-cfec-48ee-ae8c-851f61d44580",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Dq20nr0AhlZTAlCE",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 30,
+        "resumeUnit": "minutes",
+        "options": {
+          "webhookSuffix": "Sudah download."
+        }
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5056,
+        1184
+      ],
+      "id": "10a8b17f-6cea-412d-a3b3-c39609220297",
+      "name": "Tunggu Telegram",
+      "webhookId": "589fe170-eda1-4215-a8fa-eab7e306d1d8"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url || $json.download_url || $json.response?.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3472,
+        896
+      ],
+      "id": "5c6df52d-0ecb-4807-ac6b-94ea84ade4dc",
+      "name": "Download Filenya"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.photo[$json.message.photo.length - 1].file_id }}",
+        "additionalFields": {
+          "mimeType": "image/jpeg"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        464
+      ],
+      "id": "9b2e7903-e7a4-4404-8c52-2062d2fd88e4",
+      "name": "Unduh Foto Telegram",
+      "webhookId": "e91d9606-72e4-46af-95d1-8986a8f2f0fb",
+      "credentials": {
+        "telegramApi": {
+          "id": "Ul48oFjYOepfqZN8",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "={{ $json.chat_id || $json.telegram_chat_id || $json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "=={{ 'Video ' + ($json.productName || 'Abaya Hadramaut') + ' — ' + ($json.token || '') }}"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4848,
+        1168
+      ],
+      "id": "d1864184-282f-4fdb-bd86-42fd53aaa50a",
+      "name": "Unduh Video",
+      "webhookId": "979f21c7-02b3-4c52-94bb-fc6b42649c12",
+      "credentials": {
+        "telegramApi": {
+          "id": "Ul48oFjYOepfqZN8",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "omni-flash-1.2",
+        "aspect": "9:16",
+        "option": "5s",
+        "prompt": "={{ ($json.prompt || '') +\n'\\n\\nIMPORTANT: Create the video strictly based on the attached reference image. Keep the exact same product, subject, colors, shape, details, and packaging. Do not add, remove, replace, or change any object. Do not add new text, logos, people, or props. Keep it realistic, vertical 9:16, with natural lighting.' +\n($json.scene_pertama\n  ? '\\n\\nUse the attached image as the exact first frame of this scene.'\n  : '\\n\\nThis is scene ' + $json.scene + ' of ' + $json.total_scene + ' in one continuous story. Do NOT restart from the reference photo pose. The reference image only locks the product, the person, and the place. Start this scene already in motion, continuing from the previous scene' + ($json.keadaan_awal ? (': ' + $json.keadaan_awal) : '') + '. Same place, same lighting, same camera direction as the previous scene. Do not change the location.') +\n($json.keadaan_akhir\n  ? '\\n\\nEnd this scene still moving, exactly at: ' + $json.keadaan_akhir\n  : '\\n\\nEnd this scene still moving, do not freeze on the last frame.') +\n'\\n\\nSPEAKING RULE: The person in the video must speak in Indonesian language only, introducing and presenting the advertised product based on the scene prompt above. The voice must be clear, natural, friendly, and not robotic, with normal speaking speed. Lip movement, mouth shape, and facial expression must be synchronized exactly with the Indonesian words being spoken. Do not speak English. Do not add a different person. If no person is visible in the reference image, use a clear Indonesian voice-over narration instead, without adding any person to the video. The spoken sentence must fit in 5 seconds, maximum 12 Indonesian words, and must continue the previous scene sentence instead of introducing the product again.' +\n($json.narasi_suara\n  ? '\\n\\nThe person must say exactly these Indonesian words, without changing, adding, or removing any word: \"' + $json.narasi_suara + '\"'\n  : '\\n\\nThe spoken Indonesian sentence must introduce the product name and its visible detail from the scene prompt, in one short natural sentence.') +\n'\\n\\nDo not mention any price, discount, promotion, health claim, or \"best / number one / viral\" claim while speaking. Soft instrumental background music only, lower than the voice, no lyrics. No on-screen text, no burned-in subtitle.'\n}}",
+        "refs": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-turbogen.turbogen",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        880
+      ],
+      "id": "dc18ddbd-7354-48ba-a740-2db811455d9c",
+      "name": "Produksi Video Scene",
+      "credentials": {
+        "turbogenApi": {
+          "id": "Cl7SSpvsvwwEZuJZ",
+          "name": "Turbogen account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3184,
+        -16
+      ],
+      "id": "abeda8bd-f571-4bec-9378-bf22d9ff56fd",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "88b4f1dd-6dfd-406b-8cc9-1a8a8c497916",
+              "leftValue": "={{ $json.source || $json.uploadJalur || ($json.chat_id || $json.telegram_chat_id ? 'telegram' : 'web') }}",
+              "rightValue": "web",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3200,
+        144
+      ],
+      "id": "b35015be-078b-48a8-a88c-367ce29ea60e",
+      "name": "Pilih Route"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.file_location }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2896,
+        368
+      ],
+      "id": "b3942fbb-3134-4fcd-82d5-496cd90cd210",
+      "name": "Unduh Foto",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Harmonisasi Unduh Video Final — WEB + TELEGRAM\n// Posisi: SETELAH Simpan filenya, sebelum node IF percabangan.\n// Node IF setelah ini: {{ $json.source }} is equal to web\n//   true  -> Respond to Webhook\n//   false -> Unduh Video Telegram\n\nconst itemMasuk = $input.first();\nconst j = itemMasuk.json || {};\nconst b = j.body || j;\nconst data = b.data || {};\nconst attr = data.attributes || {};\n\nfunction ambilNode(nama) {\n  try { return $(nama).first().json || {}; } catch (e) { return {}; }\n}\n\n// Output Simpan filenya = kebenaran soal token dan lokasi file\nconst simpan = ambilNode('Simpan filenya');\nconst ambilToken = ambilNode('Ambil Token Final');\n\nconst meta = {\n  ...ambilNode('Simpan Original'),\n  ...ambilNode('Hitung SHA 256'),\n  ...ambilNode('Gabung Hasil Virus'),\n  ...ambilNode('5 Foto Jadi 1 Prompt')\n};\nconst metaOrig = meta._orig || {};\n\n// Token dari Simpan filenya DULU. Itu folder tempat final.mp4 benar-benar ada.\nconst token = String(\n  simpan.token || simpan.jobId ||\n  ambilToken.token || ambilToken.jobId ||\n  b.token || b.jobId || j.token || j.jobId || attr.token ||\n  meta.token || meta.jobId || metaOrig.token || metaOrig.jobId || ''\n).trim();\n\nconst download_url = String(\n  simpan.download_url || simpan.url || simpan.video_url ||\n  (token ? 'https://buatiklanah.duckdns.org/upload/uploads/' + token + '/final.mp4' : '')\n).trim();\n\nconst shotstack_url = String(\n  meta.shotstack_url || b.shotstack_url || ''\n).trim();\n\n// File sudah tersimpan kalau Simpan filenya balas ok:true\nconst tersimpan = simpan.ok === true || Boolean(simpan.download_url);\nconst adaBinary = Object.keys(itemMasuk.binary || {}).length > 0;\n\nconst cocokTelegram = token.match(/^TG-(-?\\d+)-\\d+$/);\nconst sourceDariMeta = String(meta.source || meta.uploadJalur || metaOrig.source || '').toLowerCase();\nconst source = cocokTelegram || sourceDariMeta === 'telegram' ? 'telegram' : 'web';\n\nconst chat_id = source === 'telegram'\n  ? String(b.chat_id || b.telegram_chat_id || meta.chat_id || meta.telegram_chat_id || (cocokTelegram ? cocokTelegram[1] : '')).trim()\n  : '';\n\nif (!token) throw new Error('token kosong di ujung workflow, video final tidak tahu mau dikirim ke mana');\nif (!tersimpan) throw new Error('final.mp4 belum tersimpan di server, cek node Simpan filenya. Token: ' + token);\nif (source === 'telegram' && !chat_id) throw new Error('chat_id Telegram tidak ketemu dari token: ' + token);\n\nconst productName = b.productName || meta.productName || metaOrig.productName || '';\n\nconst dasar = {\n  ok: true,\n  token,\n  jobId: token,\n  source,\n  status: 'READY',\n  ready: true,\n  productName,\n  shotstack_url,\n  url: download_url,\n  video_url: download_url,\n  download_url,\n  file_name: 'final.mp4',\n  size: simpan.size || null,\n  myNewField: 1\n};\n\nif (source === 'telegram') {\n  return [{\n    json: {\n      ...dasar,\n      chat_id,\n      telegram_chat_id: chat_id,\n      caption: productName ? 'Video ' + productName + ' sudah jadi' : 'Video kamu sudah jadi',\n      next_action: 'KIRIM_TELEGRAM'\n    },\n    binary: itemMasuk.binary || {}\n  }];\n}\n\nreturn [{\n  json: {\n    ...dasar,\n    upload_url: 'https://buatiklanah.duckdns.org/upload/uploads/' + token,\n    next_action: 'RESPOND_WEBHOOK'\n  },\n  binary: itemMasuk.binary || {}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4176,
+        864
+      ],
+      "id": "b5fca479-9199-42b3-8fdf-1259157d95da",
+      "name": "Harmonisasi Web"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4ecb212e-54fb-49cd-b52f-f9f25c7a265f",
+              "leftValue": "={{ $json.source }}",
+              "rightValue": "web",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4368,
+        880
+      ],
+      "id": "4e440713-ce99-4953-9dec-97d8fbd925e6",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 30,
+        "resumeUnit": "minutes",
+        "options": {
+          "webhookSuffix": "Sudah download."
+        }
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5472,
+        944
+      ],
+      "id": "30b39457-8f64-4b78-8919-390d8fcdcbec",
+      "name": "Tunggu Web",
+      "webhookId": "589fe170-eda1-4215-a8fa-eab7e306d1d8"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://buatiklanah.duckdns.org/upload/uploads/{{ $json.token }}/final",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "video",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4000,
+        896
+      ],
+      "id": "0e0efa3e-d995-435b-a2aa-f3a1d902233a",
+      "name": "Simpan filenya"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cariToken = (obj, depth = 0) => {\n  if (!obj || typeof obj !== 'object' || depth > 5) return '';\n  for (const k of ['token', 'jobId', 'job_id', 'memory_key']) {\n    if (typeof obj[k] === 'string' && obj[k].trim()) return obj[k].trim();\n  }\n  for (const k of Object.keys(obj)) {\n    const r = cariToken(obj[k], depth + 1);\n    if (r) return r;\n  }\n  return '';\n};\n\nconst cariChatId = (obj, depth = 0) => {\n  if (!obj || typeof obj !== 'object' || depth > 5) return '';\n  for (const k of ['chat_id', 'chatId', 'telegram_chat_id']) {\n    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim()) return String(obj[k]).trim();\n  }\n  if (obj.chat && obj.chat.id) return String(obj.chat.id);\n  for (const k of Object.keys(obj)) {\n    const r = cariChatId(obj[k], depth + 1);\n    if (r) return r;\n  }\n  return '';\n};\n\nlet token = cariToken($json);\nlet chat_id = cariChatId($json);\n\nif (!token || !chat_id) {\n  for (const nama of ['Pilih Route', 'Simpan Original', 'Gabung Hasil Virus', 'Upload Ke-5 Foto', '5 Foto Jadi 1 Prompt', 'Merge1', 'Telegram Trigger']) {\n    try {\n      for (const it of $(nama).all()) {\n        if (!token) token = cariToken(it.json || {});\n        if (!chat_id) chat_id = cariChatId(it.json || {});\n        if (token && chat_id) break;\n      }\n    } catch (e) {}\n    if (token && chat_id) break;\n  }\n}\n\nif (!token) throw new Error('token tidak ketemu di node mana pun. Cek node yang menyimpan token/jobId.');\n\n// Cadangan terakhir: chat_id nempel di token TG-<chat_id>-<timestamp>\nif (!chat_id) {\n  const m = token.match(/^TG-(\\d+)-/);\n  if (m) chat_id = m[1];\n}\n\nconst source = chat_id ? 'telegram' : ($json.source || 'web');\n\nreturn [{\n  json: { ...$json, token, jobId: token, chat_id, source, uploadJalur: source },\n  binary: $binary\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3696,
+        896
+      ],
+      "id": "ec0c0e76-8883-40bf-9c7c-3a4fb20ecc0d",
+      "name": "Ambil Token Final"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json;\nconst m = String(j.token || '').match(/^TG-(\\d+)-/);\nconst chat_id = j.chat_id || (m ? m[1] : '');\n\nif (!j.video_url) throw new Error('video_url kosong, cek output Simpan filenya');\nif (!chat_id) throw new Error('chat_id tidak ketemu dari token: ' + j.token);\n\nreturn [{ json: { ...j, chat_id, source: 'telegram' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4096,
+        1104
+      ],
+      "id": "6449320d-b69f-409c-9415-48acc348fec1",
+      "name": "Siapkan Chat ID"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.video_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4320,
+        1104
+      ],
+      "id": "d969e971-0b13-41a3-a20f-23813f3e200a",
+      "name": "Unduh File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const asal = $('Siapkan Chat ID').first().json;\n\nfor (const item of $input.all()) {\n  item.json = {\n    ...item.json,\n    token: asal.token,\n    chat_id: asal.chat_id,\n    video_url: asal.video_url,\n    source: 'telegram',\n  };\n}\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4544,
+        1104
+      ],
+      "id": "22c31056-d60f-438b-a295-24aa9939c2b6",
+      "name": "Tempel Chat ID"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Hitung SHA 256": {
+      "main": [
+        [
+          {
+            "node": "Unduh File Foto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hasil Scan": {
+      "main": [
+        [
+          {
+            "node": "Seleksi File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Foto Jadi 1 Prompt": {
+      "main": [
+        [
+          {
+            "node": "Pembuat Video Storyboard Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Unduh Foto Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Tunggu Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload lewat web": {
+      "main": [
+        [
+          {
+            "node": "Unwrap Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek File": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Unduh Hasil Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seleksi File": {
+      "main": [
+        [
+          {
+            "node": "Gabung Hasil Virus",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File Ada Virusnya",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Ke-5 Foto": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Pilih Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Penghapus File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pecah per Scene": {
+      "main": [
+        [
+          {
+            "node": "Gabungkan Data+Foto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hitung Jumlah File": {
+      "main": [
+        [
+          {
+            "node": "Render Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Files": {
+      "main": [
+        [
+          {
+            "node": "Hitung Jumlah File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Video": {
+      "main": [
+        [
+          {
+            "node": "Status Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status Render": {
+      "main": [
+        [
+          {
+            "node": "Link Unduh",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link Unduh": {
+      "main": [
+        [
+          {
+            "node": "Download Filenya",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh Hasil Scan": {
+      "main": [
+        [
+          {
+            "node": "Hasil Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pembuat Video Storyboard Prompt": {
+      "main": [
+        [
+          {
+            "node": "Pecah per Scene",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh File Foto": {
+      "main": [
+        [
+          {
+            "node": "Simpan Original",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unwrap Upload": {
+      "main": [
+        [
+          {
+            "node": "Hitung SHA 256",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simpan Original": {
+      "main": [
+        [
+          {
+            "node": "Cek File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gabung Hasil Virus": {
+      "main": [
+        [
+          {
+            "node": "Upload Ke-5 Foto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gabungkan Data+Foto": {
+      "main": [
+        [
+          {
+            "node": "Produksi Video Scene",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Pembuat Video Storyboard Prompt",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tunggu Telegram": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Download Filenya": {
+      "main": [
+        [
+          {
+            "node": "Ambil Token Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh Foto Telegram": {
+      "main": [
+        [
+          {
+            "node": "Cek File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh Video": {
+      "main": [
+        [
+          {
+            "node": "Tunggu Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Produksi Video Scene": {
+      "main": [
+        [
+          {
+            "node": "Upload Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "5 Foto Jadi 1 Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pilih Route": {
+      "main": [
+        [
+          {
+            "node": "Unduh Foto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gabungkan Data+Foto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh Foto": {
+      "main": [
+        [
+          {
+            "node": "Gabungkan Data+Foto",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Harmonisasi Web": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Siapkan Chat ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tunggu Web": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simpan filenya": {
+      "main": [
+        [
+          {
+            "node": "Harmonisasi Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Token Final": {
+      "main": [
+        [
+          {
+            "node": "Simpan filenya",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Chat ID": {
+      "main": [
+        [
+          {
+            "node": "Unduh File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unduh File": {
+      "main": [
+        [
+          {
+            "node": "Tempel Chat ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tempel Chat ID": {
+      "main": [
+        [
+          {
+            "node": "Unduh Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "iApQLMEXTlSjYMVa",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "0e95ebc4-8822-4486-a433-5f4a4d51967f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6417e835e4de9ae9efaf1ca69e55e067eedae8631b62f2c88e96b74472ad04a8"
+  },
+  "nodeGroups": [],
+  "id": "IBG46l9VAozII4yu",
+  "tags": []
+}

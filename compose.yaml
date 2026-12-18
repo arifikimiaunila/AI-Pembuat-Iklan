@@ -1,0 +1,214 @@
+# =============================================================================
+# H8Mart Quick-Commerce Ops — n8n + Capstone Console
+# =============================================================================
+# IP VPS: 191.222.32.241
+# Domain SSL: buatiklanah.duckdns.org -> A-record HARUS ke 191.222.32.241
+#
+# Akses browser:
+#   Console mock-api   : https://buatiklanah.duckdns.org        (443, sertifikat Certbot)
+#   Dashboard n8n      : https://buatiklanah.duckdns.org:5680   (sertifikat Certbot)
+#   Shortcut n8n       : https://buatiklanah.duckdns.org/n8n    -> redirect ke :5680
+#   Fallback IP/laptop : http://<IP-atau-localhost>             (console, tanpa TLS)
+#                        https://<IP-atau-localhost>:5680       (n8n, TLS self-signed —
+#                                                               klik "Lanjutan/Proceed")
+#   n8n sendiri tidak dipublikasikan ke host; hanya nginx yang membuka port publik.
+#
+# Catatan yang membuat stack ini tetap hidup (jangan diubah tanpa alasan):
+#   1. N8N_PORT tetap 5678 (port DALAM container, http). 5680 hanya port LUAR nginx (https).
+#   2. Semua proxy nginx memakai resolver Docker (127.0.0.11) + variabel upstream.
+#      Efeknya: nginx tidak gagal start ("host not found in upstream") walau container
+#      lain belum siap, dan tidak 502 setelah container di-recreate (IP-nya berubah).
+#   3. n8n-cert SELALU membuat dua sertifikat self-signed di volume n8n_certs:
+#        n8n-ip.crt/key        -> akses lewat IP (n8n-ip.conf)
+#        buatiklanah.crt/key   -> fallback domain (buatiklanah.conf + n8n-https.conf)
+#      Kalau Certbot sudah menerbitkan sertifikat asli, command nginx menyalinnya
+#      menimpa fallback itu saat start. Jadi nginx selalu punya sertifikat.
+#   4. mock-api dan capstone memakai server.js yang sama. nginx mengarah ke capstone
+#      (punya N8N_WEBHOOK_URL dari .env); mock-api tetap internal untuk service lain
+#      lewat http://mock-api:8080.
+#   5. FFmpeg untuk n8n + task-runners dipasang lewat Dockerfile.n8n / Dockerfile.runners
+#      pakai static binary mwader/static-ffmpeg:7.1 (COPY, tanpa apk / tanpa RUN node).
+#      FFmpeg di capstone tetap dipasang saat start untuk action "render" saja.
+#      Kalau pemasangan gagal, container tetap jalan supaya console tidak ikut mati.
+# =============================================================================
+services:
+  n8n:
+    build:
+      context: .
+      dockerfile: Dockerfile.n8n
+    restart: unless-stopped
+    expose:
+      - "5678"
+      - "5679"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Jakarta
+      - TZ=Asia/Jakarta
+      # Host/protocol HARUS sama dengan URL yang dibuka browser, kalau tidak
+      # n8n me-redirect ke URL lain (sertifikat IP self-signed) dan editor
+      # gagal tampil. Webhook tetap di 443 (/webhook/) lewat nginx.
+      - WEBHOOK_URL=https://buatiklanah.duckdns.org
+      - N8N_HOST=buatiklanah.duckdns.org
+      - N8N_PROTOCOL=https
+      - N8N_PORT=5678
+      - N8N_PUSH_BACKEND=sse
+      - N8N_PROXY_HOPS=1
+      - N8N_WEBHOOK_URL=https://buatiklanah.duckdns.org
+      - N8N_EDITOR_BASE_URL=https://buatiklanah.duckdns.org:5680/
+      - N8N_RUNNERS_MODE=external
+      - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:-aien-lab-local-token}
+      - N8N_NATIVE_PYTHON_RUNNER=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=${EXECUTIONS_DATA_SAVE_ON_ERROR:-all}
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=${EXECUTIONS_DATA_SAVE_ON_SUCCESS:-all}
+      - EXECUTIONS_DATA_SAVE_ON_PROGRESS=${EXECUTIONS_DATA_SAVE_ON_PROGRESS:-false}
+      - EXECUTIONS_DATA_PRUNE=${EXECUTIONS_DATA_PRUNE:-true}
+      - EXECUTIONS_DATA_MAX_AGE=${EXECUTIONS_DATA_MAX_AGE:-336}
+      - EXECUTIONS_DATA_PRUNE_MAX_COUNT=${EXECUTIONS_DATA_PRUNE_MAX_COUNT:-10000}
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  task-runners:
+    build:
+      context: .
+      dockerfile: Dockerfile.runners
+    restart: unless-stopped
+    environment:
+      - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:-aien-lab-local-token}
+      - TZ=Asia/Jakarta
+    depends_on:
+      - n8n
+
+  mock-api:
+    image: ${MOCK_API_IMAGE:-node:24-alpine}
+    restart: unless-stopped
+    command: ["node", "/app/server.js"]
+    expose:
+      - "8080"
+    environment:
+      - PORT=8080
+      - CONSOLE_N8N_URL=http://n8n:5678
+    volumes:
+      - ./mock-api:/app:ro
+
+  upload-foto:
+    image: ${UPLOAD_IMAGE:-node:24-alpine}
+    restart: unless-stopped
+    command: ["node", "/app/upload-server.js"]
+    expose:
+      - "3001"
+    environment:
+      - PORT=3001
+      - TZ=Asia/Jakarta
+    volumes:
+      - ./mock-api/upload-server.js:/app/upload-server.js:ro
+      - upload_data:/app/uploads
+
+  capstone:
+    image: ${CAPSTONE_IMAGE:-node:24-alpine}
+    restart: unless-stopped
+    # FFmpeg untuk action "render" (gabung video + audio). Kalau pemasangan gagal
+    # (mis. DNS/apk sedang bermasalah) console TETAP jalan — render saja yang gagal.
+    command: ["node", "/app/server.js"]
+    expose:
+      - "3101"
+    environment:
+      - PORT=3101
+      - TZ=Asia/Jakarta
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/capstone-brief}
+      - N8N_WEBHOOK_SECRET=${N8N_WEBHOOK_SECRET:-}
+      - CONSOLE_N8N_URL=http://n8n:5678
+      - MOCK_API_URL=http://mock-api:8080
+    volumes:
+      - ./mock-api/server.js:/app/server.js:ro
+      - ./mock-api/console.html:/app/console.html:ro
+      - ./mock-api/console.js:/app/console.js:ro
+      - upload_data:/data
+      - upload_data:/app/uploads
+    depends_on:
+      - n8n
+      - mock-api
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "5680:5680"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - n8n_certs:/etc/nginx/certs
+      - ./certbot/www:/var/www/certbot:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+    depends_on:
+      n8n-cert:
+        condition: service_completed_successfully
+      n8n:
+        condition: service_started
+      capstone:
+        condition: service_started
+      upload-foto:
+        condition: service_started
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        LE=/etc/letsencrypt/live/buatiklanah.duckdns.org
+        sync_cert() {
+          [ -s "$$LE/fullchain.pem" ] && [ -s "$$LE/privkey.pem" ] || return 0
+          if cmp -s "$$LE/fullchain.pem" /etc/nginx/certs/buatiklanah.crt \
+             && cmp -s "$$LE/privkey.pem" /etc/nginx/certs/buatiklanah.key; then
+            return 0
+          fi
+          cp "$$LE/fullchain.pem" /etc/nginx/certs/buatiklanah.crt || return 0
+          cp "$$LE/privkey.pem" /etc/nginx/certs/buatiklanah.key || return 0
+          echo "[nginx] sertifikat Certbot dipakai untuk buatiklanah.duckdns.org"
+          nginx -s reload 2>/dev/null || true
+        }
+        sync_cert
+        if cmp -s "$$LE/fullchain.pem" /etc/nginx/certs/buatiklanah.crt 2>/dev/null; then
+          echo "[nginx] memakai sertifikat Certbot buatiklanah.duckdns.org"
+        else
+          echo "[nginx] memakai sertifikat self-signed (browser minta konfirmasi sekali)"
+        fi
+        ( while :; do sleep 21600; sync_cert; done ) &
+        exec nginx -g 'daemon off;'
+
+  n8n-cert:
+    image: certbot/certbot
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    volumes:
+      - n8n_certs:/certs
+    command:
+      - |
+        set -e
+        if [ ! -s /certs/n8n-ip.crt ] || [ ! -s /certs/n8n-ip.key ]; then
+          openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+            -keyout /certs/n8n-ip.key -out /certs/n8n-ip.crt \
+            -subj "/CN=191.222.32.241" \
+            -addext "subjectAltName=IP:191.222.32.241"
+        fi
+        if [ ! -s /certs/buatiklanah.crt ] || [ ! -s /certs/buatiklanah.key ]; then
+          openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+            -keyout /certs/buatiklanah.key -out /certs/buatiklanah.crt \
+            -subj "/CN=buatiklanah.duckdns.org" \
+            -addext "subjectAltName=DNS:buatiklanah.duckdns.org,DNS:localhost,IP:127.0.0.1,IP:191.222.32.241"
+        fi
+
+  certbot:
+    image: certbot/certbot
+    restart: unless-stopped
+    volumes:
+      - ./certbot/www:/var/www/certbot
+      - ./certbot/conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+
+volumes:
+  n8n_data:
+  upload_data:
+  n8n_certs:

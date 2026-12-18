@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Content Studio - Upload Foto Produk</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+:root{--bg:#0A0A0B;--surface:#131315;--line:#26262A;--text:#F4F4F0;--muted:#9B9BA3;--lime:#D4FF3F;--purple:#A78BFA;--green:#4ADE80}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Space Grotesk',system-ui,sans-serif}
+.mono{font-family:'IBM Plex Mono',monospace}.muted{color:var(--muted);font-size:13px}.lime{color:var(--lime)}.hidden{display:none!important}
+.topbar{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line);background:rgba(10,10,11,.9);display:flex;justify-content:space-between;align-items:center;max-width:1240px;margin:0 auto;padding:12px 16px}
+.brand{display:flex;gap:12px;align-items:center}.logo-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--lime);color:#000;font-size:21px;font-weight:900}
+.brand-title{margin:0;font-size:15px;font-weight:700;letter-spacing:.08em}.brand-sub{margin:2px 0 0;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
+.pill-live{display:flex;gap:8px;align-items:center;border:1px solid rgba(74,222,128,.25);background:rgba(74,222,128,.1);color:#6ee7b7;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600}.dot{width:8px;height:8px;border-radius:50%;background:#4ADE80}
+main{position:relative;max-width:1240px;margin:0 auto;padding:28px 16px 40px}
+h1{font-size:clamp(2.2rem,6vw,4rem);line-height:.92;letter-spacing:-.04em;margin:16px 0 0}h1 span{color:var(--lime)}
+.layout{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;margin-top:24px;align-items:start}@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:20px;margin-bottom:20px}.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.card-head h2{margin:0;font-size:18px}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);background:rgba(255,255,255,.05);padding:6px 10px;border-radius:99px}.tag-lime{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--lime);background:rgba(212,255,63,.15);padding:6px 10px;border-radius:99px}
+.btn-ghost{margin-top:18px;background:transparent;border:1px solid var(--lime);color:var(--lime);padding:10px 16px;border-radius:99px;cursor:pointer;font-weight:600}
+.btn-danger{border-color:rgba(239,68,68,.6)!important;color:#fca5a5!important;margin-left:8px}
+input,select,textarea{background:#0D0D0E;border:1px solid var(--line);color:#fff;border-radius:12px;padding:12px 14px;font-size:14px}
+.form-card{position:sticky;top:76px}.form-card label{display:block;font-size:14px;font-weight:600;margin-top:20px}.form-card input,.form-card select,.form-card textarea{width:100%;margin-top:8px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cta{width:100%;margin-top:22px;background:var(--lime);color:#000;border:none;padding:15px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer}.cta:disabled{opacity:.6}
+.note{text-align:center;color:var(--muted);font-size:12px}
+.upload-box{min-height:220px;display:grid;place-items:center;text-align:center;border:1px solid rgba(255,255,255,.05);background:#0D0D0E;border-radius:16px;padding:28px 20px;margin-top:18px;cursor:pointer}
+.preview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin-top:12px}
+.thumb{position:relative;margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0D0D0E}.thumb img{width:100%;height:110px;object-fit:cover;display:block}.thumb figcaption{padding:8px 10px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thumb-remove{position:absolute;top:6px;right:6px;width:26px;height:26px;border:none;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;cursor:pointer}
+.bar{height:8px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin-top:8px}#progressBar,#downloadProgressBar{height:100%;width:0;background:var(--lime);transition:.3s}
+.progress-row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:18px}
+.error-box{margin-top:16px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fecaca;padding:12px 14px;border-radius:12px;font-size:14px}
+.syarat-box{margin-top:12px;padding:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:12px;font-size:12px;line-height:1.6}
+.token-box{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.token-box code{background:#000;padding:4px 10px;border-radius:8px;color:#D4FF3F;font-size:13px}
+.jalur-btn{border:1px solid var(--line)!important;color:var(--text)!important;text-align:left}.jalur-btn.active{border-color:var(--lime)!important;color:var(--lime)!important;background:rgba(212,255,63,.08)}.jalur-btn small{color:var(--muted);font-weight:400}
+.telegram-box{border:1px solid rgba(167,139,250,.35);background:rgba(167,139,250,.08);border-radius:16px;padding:14px;margin-top:14px}
+.sent-banner{display:flex;gap:12px;align-items:center;margin-top:24px;border:1px solid rgba(212,255,63,.4);background:rgba(212,255,63,.1);border-radius:16px;padding:14px 16px}
+.rejected-banner{display:flex;gap:12px;background:#2a1212;border:1px solid #ff4d4d;border-radius:14px;padding:14px 16px;margin:16px 0;color:#ffd6d6}
+.saved-item{background:#0D0D0E;border:1px solid rgba(255,255,255,.05);padding:12px;border-radius:12px;margin-top:12px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:28px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body data-capstone-page="ai-content-studio">
+<header class="topbar"><div class="brand"><div class="logo-icon">⚡</div><div><p class="brand-title">AI CONTENT STUDIO</p><p class="brand-sub">WF1 — INPUT PRODUK</p></div></div><span class="pill-live"><span class="dot"></span>n8n: Connected</span></header>
+<main>
+
+<div class="card" data-webhook-card="html">
+  <div class="card-head"><h2>🔗 Jalur Upload</h2><span class="tag-lime" id="jalurBadge">JALUR 1 - WEB</span></div>
+  <p class="muted">Pilih 1 jalur saja per job. Dua jalur ini memakai <b style="color:#fff">2 webhook yang beda</b> di n8n.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+    <button type="button" id="jalurWebBtn" class="btn-ghost jalur-btn active" style="margin-top:0">🌐 Jalur 1 - Web<br><small>Upload dari halaman ini</small></button>
+    <button type="button" id="jalurTelegramBtn" class="btn-ghost jalur-btn" style="margin-top:0">✈ Jalur 2 - Telegram<br><small>Kirim lewat Unigram / HP</small></button>
+  </div>
+  <p class="muted" id="jalurDesc" style="font-size:12px"></p>
+  <div id="jalurWebBox">
+    <p class="muted">Webhook AI n8n jalur web. Kosong = pakai <code>/api/brief</code> via server.js.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input id="n8nWebhookUrl" type="url" placeholder="https://namadomain.com/webhook/xxxx" style="flex:1;min-width:220px"><button type="button" class="btn-ghost" id="n8nWebhookSaveBtn" style="margin-top:0">Simpan</button><button type="button" class="btn-ghost" id="n8nWebhookTestBtn" style="margin-top:0">Tes Koneksi</button><button type="button" class="btn-ghost btn-danger" id="n8nWebhookClearBtn" style="margin-top:0">Hapus</button></div>
+    <p id="n8nWebhookStatus" class="mono" style="font-size:12px;color:#9B9BA3;white-space:pre-line"></p>
+  </div>
+  <div id="jalurTelegramBox" class="hidden">
+    <div class="telegram-box">
+      <p style="margin:0"><b>🤖 Telegram Trigger (n8n)</b></p>
+      <p class="muted">Production URL dari n8n → node Telegram Trigger. Ini <b style="color:#fff">BUKAN token bot</b>. Token hanya di n8n Credentials dan @BotFather.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><input id="telegramTriggerUrlInput" type="url" style="flex:1;min-width:240px"><button type="button" class="btn-ghost" id="telegramTriggerUrlSaveBtn" style="margin-top:0">Simpan URL</button><button type="button" class="btn-ghost" id="telegramTriggerUrlClearBtn" style="margin-top:0">Hapus</button></div>
+      <p class="mono" id="telegramTriggerUrlText" style="word-break:break-all;color:var(--lime);font-size:12px"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost" id="copyTelegramUrlBtn" style="margin-top:0">Salin URL</button><button type="button" class="btn-ghost" id="copySetWebhookBtn" style="margin-top:0">Salin Format setWebhook (tanpa token)</button></div>
+      <p id="telegramWebhookCheck" class="mono" style="font-size:12px;color:#9B9BA3;white-space:pre-line"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="n8nAdminPw" type="password" placeholder="Password admin" autocomplete="off" style="flex:1;min-width:220px"><button type="button" class="btn-ghost" id="n8nWebhookUnlockBtn" style="margin-top:0">🔓 Unlock</button><button type="button" class="btn-ghost" id="n8nWebhookLockBtn" style="margin-top:0">🔒 Lock</button><button type="button" class="btn-ghost" id="n8nAdminSetPwBtn" style="margin-top:0">Set / Ganti Password Admin</button></div>
+      <div class="syarat-box"><b>Cara kirim lewat Telegram:</b><ul><li>Isi form, klik KIRIM KE AI AGENT.</li><li>Console simpan Token + Brief, tidak upload foto ke web.</li><li>Kirim 1-5 foto ke bot dengan caption: <code id="telegramCaptionPreview">TOKEN - NAMA PRODUK</code></li></ul></div>
+    </div>
+  </div>
+</div>
+
+<h1>Upload Foto<br><span>Produk</span></h1>
+<p class="muted" style="max-width:640px;line-height:1.6">Kirim hingga 5 foto, AI buat scene + naskah sampai 1 menit. Output: <b id="outputDur">24 detik</b> • MP4</p>
+<div id="sentBanner" class="sent-banner hidden"><span>✓</span><div><b>Terkirim ke WF3</b><p class="muted">Brief “<span id="sentName"></span>” masuk antrean agent.</p></div></div>
+
+<div id="tokenBox" class="syarat-box token-box"><div><b>🎫 Token Job Kamu:</b> <code id="tokenDisplay">-</code><p class="muted">Satu token ini dipakai upload foto, brief, simpan final.mp4, dan download.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost" id="copyTokenBtn" style="margin-top:0">Salin Token</button><button type="button" class="btn-ghost" id="downloadByTokenBtn" style="margin-top:0">Download Video by Token</button></div></div>
+
+<div id="telegramInstrBox" class="card hidden"><div class="card-head"><h2>✈ Lanjut Kirim via Telegram</h2><span class="tag-lime">JALUR 2</span></div><p class="muted">Caption yang dikirim ke bot:</p><p class="mono" id="telegramInstrCaption" style="background:#000;padding:10px 12px;border-radius:10px;color:var(--lime);word-break:break-all">-</p><button type="button" class="btn-ghost" id="copyTelegramCaptionBtn">Salin Caption</button></div>
+
+<div class="card" data-download-card>
+  <div class="card-head"><h2>⬇ Download Video</h2><span class="tag-lime" id="downloadStatusBadge">MP4 • GET final.mp4</span></div>
+  <p class="muted">Web: ambil langsung <code>/upload/uploads/&lt;token&gt;/final.mp4</code>. Telegram: minta n8n kirim ke Unigram.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+    <button type="button" id="downloadJalurWebBtn" class="btn-ghost jalur-btn active" style="margin-top:0">🌐 Download Web<br><small>GET final.mp4 token ini</small></button>
+    <button type="button" id="downloadJalurTelegramBtn" class="btn-ghost jalur-btn" style="margin-top:0">✈ Download Telegram<br><small>POST download_telegram + chat_id</small></button>
+  </div>
+  <div id="downloadTelegramBox" class="hidden"><input id="downloadChatIdInput" placeholder="chat_id Telegram (wajib)" style="width:100%;margin-top:10px"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input id="downloadTokenInput" placeholder="Token, misal ABAYA-XXXX-XXXX" style="flex:1;min-width:220px"><button type="button" class="btn-ghost" id="downloadVideoBtn" style="margin-top:0">⬇ Download Video</button></div>
+  <p id="downloadVideoStatus" class="mono" style="font-size:12px;color:#9B9BA3;white-space:pre-line"></p>
+</div>
+<div id="downloadProgressBox" class="syarat-box hidden"><div style="display:flex;justify-content:space-between"><b>⬇ Mengunduh Video...</b><span id="downloadProgressPct">0%</span></div><div class="bar"><div id="downloadProgressBar"></div></div><p id="downloadProgressLabel" class="muted">Menyiapkan download...</p></div>
+
+<div id="rejectedBanner" class="rejected-banner hidden"><span style="font-size:22px">⛔</span><div style="flex:1"><b>Request Ditolak Guardrails</b><p id="rejectedReason"></p><p class="mono" id="rejectedCode" style="font-size:11px"></p><button type="button" class="btn-ghost" id="fixBtn">Perbaiki &amp; Upload Ulang →</button><button type="button" class="btn-ghost" id="hideRejectBtn">Tutup</button></div></div>
+<div id="submitError" class="error-box hidden"></div>
+
+<div class="layout">
+<section>
+  <div class="card"><div class="card-head"><h2>Foto Produk</h2><span class="tag">JPG/PNG/WebP • MAX 5 • MAX 10 MB/FOTO</span></div>
+    <p class="muted">📤 Upload Server: <span id="uploadServerStatus" style="color:#FBBF24">⏳ Mengecek…</span></p>
+    <div class="syarat-box"><b>Syarat:</b> JPG/PNG/WebP (HEIC ubah ke JPG), max 10 MB/foto, total 30 MB, dimensi apa pun otomatis crop 1080x1920.<p id="totalSizeInfo" class="muted">Total: 0 MB / 30 MB • 0 / 5 foto</p></div>
+    <div class="upload-box" id="dropZone"><input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+      <div id="previewGrid" class="preview-grid hidden"></div>
+      <div id="emptyState"><h3 id="emptyTitle">Pilih hingga 5 foto produk</h3><p class="muted" id="emptyDesc">Foto di-preview lalu diupload, brief dikirim sebagai imageUrls.</p><p class="muted" id="photoCountChip">0 / 5 foto</p>
+      <button type="button" class="btn-ghost" id="chooseBtn">Pilih Foto (Bisa Banyak)</button><button type="button" class="btn-ghost btn-danger" id="clearBtn">Hapus Semua Foto ✕</button></div>
+    </div>
+    <div id="validationError" class="error-box hidden"></div>
+    <div class="progress-row"><span id="progressLabel">Siap mengirim brief</span><span id="progressPct">0%</span></div><div class="bar"><div id="progressBar"></div></div>
+    <div id="wf3Box" class="syarat-box hidden">WF3: Agent sedang menulis naskah untuk “<span id="wf3Name"></span>”…</div>
+  </div>
+  <div class="card"><div class="card-head"><h2>Brief Tersimpan</h2><span class="muted" id="savedCount">0 ITEM</span></div><div id="savedList"><p class="muted">Belum ada brief tersimpan.</p></div></div>
+</section>
+
+<form class="card form-card" id="briefForm"><div class="card-head"><h2>Brief Form</h2><span class="tag-lime">WF1</span></div>
+  <p class="muted">Isi brief dengan klaim yang aman dan bisa dibuktikan.</p>
+  <label>Nama Produk <span class="lime">*</span><input id="productName" placeholder="Abaya Hadramaut"></label>
+  <label>Kategori<select id="category"><option>Fashion</option><option>Minuman</option><option>Makanan</option><option>Skincare</option></select></label>
+  <label>Brief / Klaim Produk<textarea id="brief" rows="4" placeholder="Tulis klaim yang boleh dipakai..."></textarea></label>
+  <p class="muted" style="text-align:right"><span id="charCount">0</span> / 1000</p>
+  <div class="two-col">
+    <label>Durasi Iklan<select id="duration"><option value="15">15 detik</option><option value="24" selected>24 detik</option><option value="30">30 detik</option><option value="45">45 detik</option><option value="60">60 detik / 1 menit</option></select></label>
+    <label>Gaya Video<select id="style"><option>Cinematic</option><option>UGC</option><option>Minimal</option></select></label>
+  </div>
+  <p class="muted" id="durasiInfoForm"></p>
+  <button type="button" class="btn-ghost" id="autoBtn">Auto Approve? <span id="autoDesc">Hasil menunggu review.</span></button>
+  <p id="formError" class="error-box hidden"></p>
+  <button type="submit" class="cta" id="submitBtn">KIRIM KE AI AGENT →</button>
+  <p class="note" id="submitNote"></p>
+</form>
+</div>
+<footer><span>Powered by n8n</span><span class="mono">AI CONTENT STUDIO</span></footer>
+</main>
+<script src="console.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX_PHOTOS=5, MAX_PER_FILE=10*1024*1024, MAX_TOTAL=30*1024*1024;
+let selectedPhotos=[], autoApprove=false, busy=false, progress=0;
+let uploadJalur="web", downloadJalur="web";
+try{ uploadJalur=localStorage.getItem("capstone_upload_jalur")||"web"; downloadJalur=localStorage.getItem("capstone_download_jalur")||"web"; }catch(_){}
+const els={form:$("briefForm"),name:$("productName"),brief:$("brief"),cat:$("category"),dur:$("duration"),style:$("style")};
+const DURASI_MAP={"15":{label:"15 detik",perScene:2.5,kata:38},"24":{label:"24 detik",perScene:4,kata:60},"30":{label:"30 detik",perScene:5,kata:75},"45":{label:"45 detik",perScene:7.5,kata:112},"60":{label:"60 detik / 1 menit",perScene:10,kata:150}};
+const GAYA={cinematic:'Gaya video: CINEMATIC. Sinematik, lighting dramatis, gerakan kamera slow, transisi halus.',ugc:'Gaya video: UGC. Natural, handheld, seperti ngomong ke teman.',minimal:'Gaya video: MINIMAL. Bersih, fokus ke produk.'};
+function getGayaVideo(){const g=String(els.style.value||'cinematic').toLowerCase();const gaya_video=GAYA[g]?g:'cinematic';return{gaya_video,gaya_video_prompt:GAYA[gaya_video]};}
+function getActiveWebhookUrl(){try{if(window.CapstoneWebhook)return window.CapstoneWebhook.getActive();}catch(_){}try{return localStorage.getItem("capstone_n8n_webhook_url")||"/api/brief";}catch(_){return "/api/brief";}}
+
+// ===== TOKEN: SATU TOKEN UNTUK SEMUA =====
+// PERBAIKAN: token dibuat SEKALI per submit, lalu token yang sama dipakai
+// upload foto, brief, dan download. Kotak download SELALU disinkronkan
+// setiap token berubah. Kalau balasan /api/brief bawa token/jobId lain
+// (server/n8n yang menentukan), UI pindah ke token balasan itu, karena
+// di folder token itulah final.mp4 disimpan.
+function buatToken(productName){const nama=(productName||"PRODUK").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5)||"PRODUK";return nama+"-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase();}
+let currentToken="";
+function setTokenAktif(token){
+  currentToken=String(token||"").trim();
+  try{localStorage.setItem("lastToken",currentToken);}catch(_){}
+  const d=$("tokenDisplay"); if(d)d.textContent=currentToken||"-";
+  const inp=$("downloadTokenInput"); if(inp)inp.value=currentToken;
+  const cap=$("telegramCaptionPreview"); if(cap){const nm=(els.name.value||"NAMA PRODUK").trim()||"NAMA PRODUK";cap.textContent=(currentToken||"TOKEN")+" - "+nm;}
+  return currentToken;
+}
+try{currentToken=localStorage.getItem("lastToken")||"";}catch(_){}
+const _qToken=new URLSearchParams(location.search).get("token"); if(_qToken)currentToken=_qToken;
+setTokenAktif(currentToken);
+$("copyTokenBtn")?.addEventListener("click",()=>{if(!currentToken)return alert("Belum ada token. Upload dulu.");navigator.clipboard.writeText(currentToken);alert("Token disalin: "+currentToken);});
+
+function setJalur(jalur){
+  uploadJalur=jalur; try{localStorage.setItem("capstone_upload_jalur",jalur);}catch(_){}
+  $("jalurWebBtn")?.classList.toggle("active",jalur==="web");
+  $("jalurTelegramBtn")?.classList.toggle("active",jalur==="telegram");
+  $("jalurWebBox")?.classList.toggle("hidden",jalur!=="web");
+  $("jalurTelegramBox")?.classList.toggle("hidden",jalur!=="telegram");
+  $("jalurBadge").textContent=jalur==="telegram"?"JALUR 2 - TELEGRAM":"JALUR 1 - WEB";
+  $("jalurDesc").innerHTML=jalur==="telegram"?'Jalur Telegram: console simpan <b>Token + Brief</b>, foto dari Unigram → Telegram Trigger.':'Jalur Web: foto + brief dari halaman ini ke <code>/api/brief</code>.';
+  $("submitNote").textContent=jalur==="telegram"?"Jalur Telegram: foto dikirim dari Unigram ke bot.":"Brief + foto terkirim sebagai imageUrls ke n8n. Hasil MP4.";
+  $("emptyDesc").textContent=jalur==="telegram"?"Jalur Telegram: foto TIDAK diupload dari sini.":"Foto di-preview lalu diupload, brief dikirim sebagai imageUrls.";
+  setTokenAktif(currentToken);
+}
+$("jalurWebBtn")?.addEventListener("click",()=>setJalur("web"));
+$("jalurTelegramBtn")?.addEventListener("click",()=>setJalur("telegram"));
+els.name.addEventListener("input",()=>setTokenAktif(currentToken));
+
+const TELEGRAM_TRIGGER_DEFAULT_URL="https://buatiklanah.duckdns.org/webhook/ca1e04eb-d142-4a31-af57-fbb1470ed2f5/webhook";
+try{localStorage.removeItem("capstone_telegram_bot_token");}catch(_){}
+function getTelegramTriggerUrl(){try{return localStorage.getItem("capstone_telegram_trigger_url")||TELEGRAM_TRIGGER_DEFAULT_URL;}catch(_){return TELEGRAM_TRIGGER_DEFAULT_URL;}}
+function syncTelegramTriggerUrl(){const u=getTelegramTriggerUrl();const i=$("telegramTriggerUrlInput");if(i&&document.activeElement!==i)i.value=u;$("telegramTriggerUrlText").textContent=u;return u;}
+if(!window.CapstoneWebhook){
+  $("telegramTriggerUrlSaveBtn")?.addEventListener("click",()=>{const v=($("telegramTriggerUrlInput").value||"").trim();if(!v)return alert("Isi URL Telegram Trigger.");try{localStorage.setItem("capstone_telegram_trigger_url",v);}catch(_){}syncTelegramTriggerUrl();});
+  $("telegramTriggerUrlClearBtn")?.addEventListener("click",()=>{try{localStorage.removeItem("capstone_telegram_trigger_url");}catch(_){}syncTelegramTriggerUrl();});
+  $("copyTelegramUrlBtn")?.addEventListener("click",()=>{navigator.clipboard.writeText(getTelegramTriggerUrl());alert("URL Telegram Trigger disalin.");});
+  $("copySetWebhookBtn")?.addEventListener("click",()=>{navigator.clipboard.writeText("https://api.telegram.org/bot<TOKEN-DARI-BOTFATHER>/setWebhook?url="+encodeURIComponent(getTelegramTriggerUrl()));alert("Format setWebhook disalin, token tidak ikut.");});
+}
+syncTelegramTriggerUrl();
+try{if(window.CapstoneWebhook&&window.CapstoneWebhook.bind)window.CapstoneWebhook.bind(document);}catch(_){}
+(function(){const inp=$("n8nWebhookUrl");let cur="";try{cur=(window.CapstoneWebhook?window.CapstoneWebhook.get():"")||localStorage.getItem("capstone_n8n_webhook_url")||"";}catch(_){}if(inp)inp.value=cur;const st=$("n8nWebhookStatus");if(st)st.textContent=cur?("✅ Terdaftar: "+cur):"ℹ Memakai /api/brief (server.js).";})();
+$("n8nWebhookSaveBtn")?.addEventListener("click",()=>{const v=$("n8nWebhookUrl").value.trim();if(window.CapstoneWebhook){const r=window.CapstoneWebhook.set(v);$("n8nWebhookStatus").textContent=(r.ok?"✅ ":"❌ ")+(r.ok?(r.url||"/api/brief"):(r.error||"Gagal"));return;}try{v?localStorage.setItem("capstone_n8n_webhook_url",v):localStorage.removeItem("capstone_n8n_webhook_url");}catch(_){}});
+$("n8nWebhookTestBtn")?.addEventListener("click",async()=>{const st=$("n8nWebhookStatus");st.textContent="⏳ Mengetes…";if(window.CapstoneWebhook){const r=await window.CapstoneWebhook.test($("n8nWebhookUrl").value.trim()||undefined);st.textContent=(r.ok?"✅ ":"❌ ")+(r.message||r.error||"")+" (HTTP "+r.status+")";}});
+$("n8nWebhookClearBtn")?.addEventListener("click",()=>{if(window.CapstoneWebhook)window.CapstoneWebhook.clear();else try{localStorage.removeItem("capstone_n8n_webhook_url");}catch(_){}$("n8nWebhookUrl").value="";});
+$("n8nWebhookUnlockBtn")?.addEventListener("click",async()=>{if(!window.CapstoneWebhook)return alert("console.js belum dimuat.");const r=await window.CapstoneWebhook.unlock($("n8nAdminPw").value||"");alert((r.ok?"✅ ":"❌ ")+(r.message||r.error||""));$("n8nAdminPw").value="";});
+$("n8nWebhookLockBtn")?.addEventListener("click",()=>{if(window.CapstoneWebhook)window.CapstoneWebhook.lock();alert("🔒 Terkunci.");});
+$("n8nAdminSetPwBtn")?.addEventListener("click",async()=>{if(!window.CapstoneWebhook)return alert("console.js belum dimuat.");const has=window.CapstoneWebhook.isPasswordSet&&window.CapstoneWebhook.isPasswordSet();let oldPw="";if(has){oldPw=prompt("PASSWORD LAMA admin:")||"";if(!oldPw)return;}const npw=prompt("PASSWORD BARU admin (min 8):")||"";if(!npw)return;const r=await window.CapstoneWebhook.setPassword(npw,oldPw||undefined);alert((r.ok?"✅ ":"❌ ")+(r.message||r.error||""));});
+
+async function checkUploadServerStatus(){const el=$("uploadServerStatus");try{const r=await fetch("https://buatiklanah.duckdns.org/upload/health");el.textContent=r.ok?"✅ Hidup — /upload":"❌ HTTP "+r.status;el.style.color=r.ok?"#4ADE80":"#fca5a5";}catch(e){el.textContent="❌ Mati / tidak terjangkau";el.style.color="#fca5a5";}}
+checkUploadServerStatus();
+
+function setDownloadJalur(jalur){
+  downloadJalur=jalur;try{localStorage.setItem("capstone_download_jalur",jalur);}catch(_){}
+  $("downloadJalurWebBtn")?.classList.toggle("active",jalur==="web");
+  $("downloadJalurTelegramBtn")?.classList.toggle("active",jalur==="telegram");
+  $("downloadTelegramBox")?.classList.toggle("hidden",jalur!=="telegram");
+  $("downloadVideoBtn").textContent=jalur==="telegram"?"✈ Kirim Video ke Telegram":"⬇ Download Video";
+  $("downloadStatusBadge").textContent=jalur==="telegram"?"TELEGRAM • POST":"MP4 • GET final.mp4";
+}
+$("downloadJalurWebBtn")?.addEventListener("click",()=>setDownloadJalur("web"));
+$("downloadJalurTelegramBtn")?.addEventListener("click",()=>setDownloadJalur("telegram"));
+setDownloadJalur(downloadJalur);
+
+async function downloadVideoByToken(token){
+  const t=String(token||"").trim()||currentToken;
+  if(!t)return alert("Belum ada token. Upload dulu.");
+  if(!window.CapstoneDownload)return alert("console.js belum dimuat.");
+  const dlChatId=downloadJalur==="telegram"?String($("downloadChatIdInput").value||"").trim():"";
+  if(downloadJalur==="telegram"&&!/^-?\d+$/.test(dlChatId))return alert("Download Telegram wajib chat_id angka.");
+  const box=$("downloadProgressBox"),bar=$("downloadProgressBar"),pctEl=$("downloadProgressPct"),label=$("downloadProgressLabel"),st=$("downloadVideoStatus");
+  box.classList.remove("hidden");bar.style.width="0%";pctEl.textContent="0%";label.textContent="Mengunduh final.mp4 token "+t+"…";
+  try{
+    const r=await window.CapstoneDownload.downloadVideoByToken(t,{downloadJalur,...(downloadJalur==="telegram"?{chat_id:dlChatId}:{}),
+      onProgress:(p)=>{const pct=p.pct||0;bar.style.width=pct+"%";pctEl.textContent=pct+"%";label.textContent=p.total?("Mengunduh "+(p.received/1048576).toFixed(1)+" / "+(p.total/1048576).toFixed(1)+" MB"):("Mengunduh… "+pct+"%");},
+      onStatus:(m)=>{label.textContent=m;}});
+    bar.style.width="100%";pctEl.textContent="100%";
+    label.textContent=downloadJalur==="telegram"?"✅ Video dikirim ke Telegram. Cek Unigram.":("Download selesai: "+((r.size||0)/1048576).toFixed(1)+" MB.");
+    if(st)st.textContent="Token: "+t;
+    try{await window.CapstoneDownload.deletePhotos(t);}catch(_){}
+    setTimeout(()=>box.classList.add("hidden"),4000);
+  }catch(e){label.textContent="Gagal: "+e.message;if(st)st.textContent="Gagal token "+t+": "+e.message;alert("Gagal download: "+e.message);}
+}
+$("downloadByTokenBtn")?.addEventListener("click",()=>downloadVideoByToken(currentToken));
+$("downloadVideoBtn")?.addEventListener("click",()=>downloadVideoByToken($("downloadTokenInput").value.trim()||currentToken));
+
+function formatMB(b){return (b/1048576).toFixed(2)+" MB";}
+function totalSize(){return selectedPhotos.reduce((s,p)=>s+p.size,0);}
+function updateTotalInfo(){$("totalSizeInfo").textContent="Total: "+formatMB(totalSize())+" / 30 MB • "+selectedPhotos.length+" / 5 foto";$("photoCountChip").textContent=selectedPhotos.length+" / 5 foto • "+formatMB(totalSize());}
+function showValidation(m){const el=$("validationError");el.textContent=m;el.classList.remove("hidden");}
+function clearValidation(){$("validationError").classList.add("hidden");}
+function renderPhotos(){
+  const grid=$("previewGrid");
+  if(!selectedPhotos.length){grid.classList.add("hidden");grid.innerHTML="";$("emptyTitle").textContent="Pilih hingga 5 foto produk";updateTotalInfo();return;}
+  grid.classList.remove("hidden");
+  grid.innerHTML=selectedPhotos.map((ph,i)=>`<figure class="thumb"><img src="${ph.dataUrl}" alt="Foto ${i+1}"><figcaption>Foto ${i+1} • ${ph.name} • ${formatMB(ph.size)}</figcaption><button type="button" class="thumb-remove" data-i="${i}">✕</button></figure>`).join("");
+  grid.querySelectorAll(".thumb-remove").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();selectedPhotos.splice(Number(b.dataset.i),1);renderPhotos();}));
+  $("emptyTitle").textContent=selectedPhotos.length+" foto terpilih";updateTotalInfo();
+}
+function validateAndAdd(file){return new Promise(resolve=>{
+  const name=file.name||"foto",ext=name.split(".").pop().toLowerCase();
+  if(/\.heic$|\.heif$/i.test(name)){showValidation('GAGAL: "'+name+'" HEIC, ubah ke JPG dulu.');return resolve(false);}
+  const ok=["image/jpeg","image/jpg","image/png","image/webp"].includes(file.type)||["jpg","jpeg","png","webp"].includes(ext);
+  if(!ok){showValidation('GAGAL: "'+name+'" bukan JPG/PNG/WebP.');return resolve(false);}
+  if(file.size>MAX_PER_FILE){showValidation('GAGAL: "'+name+'" '+formatMB(file.size)+' > 10 MB.');return resolve(false);}
+  if(totalSize()+file.size>MAX_TOTAL){showValidation("GAGAL: total > 30 MB.");return resolve(false);}
+  if(selectedPhotos.length>=MAX_PHOTOS){showValidation("GAGAL: maksimal 5 foto.");return resolve(false);}
+  const reader=new FileReader();
+  reader.onload=ev=>{const img=new Image();img.onload=()=>{clearValidation();selectedPhotos.push({name:file.name,dataUrl:ev.target.result,size:file.size,width:img.naturalWidth,height:img.naturalHeight,type:file.type||"image/jpeg",file});renderPhotos();resolve(true);};img.onerror=()=>{showValidation('GAGAL: "'+name+'" tidak bisa dibaca.');resolve(false);};img.src=ev.target.result;};
+  reader.readAsDataURL(file);
+});}
+async function addFiles(fl){for(const f of Array.from(fl||[]))await validateAndAdd(f);}
+const fileInput=$("fileInput");
+$("chooseBtn")?.addEventListener("click",()=>fileInput.click());
+$("clearBtn")?.addEventListener("click",e=>{e.stopPropagation();selectedPhotos=[];fileInput.value="";clearValidation();renderPhotos();});
+$("dropZone")?.addEventListener("click",e=>{if(e.target.id!=="chooseBtn"&&e.target.id!=="clearBtn"&&!e.target.closest(".thumb-remove"))fileInput.click();});
+$("dropZone")?.addEventListener("dragover",e=>e.preventDefault());
+$("dropZone")?.addEventListener("drop",e=>{e.preventDefault();addFiles(e.dataTransfer.files);});
+fileInput?.addEventListener("change",()=>{addFiles(fileInput.files);fileInput.value="";});
+
+function updateDurasi(){const info=DURASI_MAP[els.dur.value]||DURASI_MAP["24"];$("outputDur").textContent=info.label;$("durasiInfoForm").textContent="Durasi "+info.label+" • ±"+info.perScene+" detik/scene • VO ±"+info.kata+" kata.";}
+els.dur.addEventListener("change",updateDurasi);updateDurasi();
+els.brief.addEventListener("input",e=>$("charCount").textContent=e.target.value.length);
+$("autoBtn")?.addEventListener("click",()=>{autoApprove=!autoApprove;$("autoDesc").textContent=autoApprove?"Langsung lanjut tanpa review.":"Hasil menunggu review.";});
+function renderSaved(){const data=JSON.parse(localStorage.getItem("briefs")||"[]");$("savedCount").textContent=data.length+" ITEM";$("savedList").innerHTML=data.length?data.slice(0,5).map(r=>`<article class="saved-item"><b>${r.productName}</b> <span class="muted">${r.category} • 🎫 ${r.token||"-"} • ${r.uploadJalur==="telegram"?"✈ TELEGRAM":"🌐 WEB"}</span><p class="muted">${r.brief||""}</p></article>`).join(""):"<p class='muted'>Belum ada brief tersimpan.</p>";}
+renderSaved();
+function showRejected(reason,code,name,token){$("sentBanner").classList.add("hidden");$("wf3Box").classList.add("hidden");$("rejectedReason").textContent=reason||"Ditolak Guardrails.";$("rejectedCode").textContent="Kode: "+(code||"GUARDRAILS_REJECTED")+" • "+name+" • Token: "+token;$("rejectedBanner").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});}
+$("hideRejectBtn")?.addEventListener("click",()=>$("rejectedBanner").classList.add("hidden"));
+$("fixBtn")?.addEventListener("click",()=>{$("rejectedBanner").classList.add("hidden");els.brief.focus();});
+$("copyTelegramCaptionBtn")?.addEventListener("click",()=>{const t=$("telegramInstrCaption").textContent;if(t&&t!=="-"){navigator.clipboard.writeText(t);alert("Caption disalin:\n"+t);}});
+
+els.form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const name=els.name.value.trim(),brief=els.brief.value.trim();
+  if(!name){$("formError").textContent="Nama produk wajib diisi.";$("formError").classList.remove("hidden");return;}
+  if(brief.length>1000){$("formError").textContent="Brief maksimal 1000 karakter.";$("formError").classList.remove("hidden");return;}
+  if(uploadJalur!=="telegram"&&selectedPhotos.length===0){showValidation("❌ Belum ada foto yang valid.");return;}
+  $("rejectedBanner").classList.add("hidden");$("formError").classList.add("hidden");$("submitError").classList.add("hidden");
+  busy=true;progress=8;$("submitBtn").textContent="Mengirim…";$("submitBtn").disabled=true;
+  const iv=setInterval(()=>{progress=Math.min(92,progress+8);$("progressBar").style.width=progress+"%";$("progressPct").textContent=progress+"%";},240);
+  const selesai=(label)=>{clearInterval(iv);progress=100;$("progressBar").style.width="100%";$("progressPct").textContent="100%";$("progressLabel").textContent=label;$("submitBtn").textContent="KIRIM KE AI AGENT →";$("submitBtn").disabled=false;busy=false;};
+  const gagal=(msg)=>{clearInterval(iv);$("progressLabel").textContent="Gagal";showValidation(msg);$("submitBtn").textContent="KIRIM KE AI AGENT →";$("submitBtn").disabled=false;busy=false;};
+  const durVal=els.dur.value,durInfo=DURASI_MAP[durVal],{gaya_video,gaya_video_prompt}=getGayaVideo();
+
+  // Token dibuat SEKALI di sini. Upload, brief, download pakai token ini.
+  setTokenAktif(buatToken(name));
+  const tokenJob=currentToken;
+
+  if(uploadJalur==="telegram"){
+    const caption=tokenJob+" - "+name;
+    const data=JSON.parse(localStorage.getItem("briefs")||"[]");
+    data.unshift({token:tokenJob,jobId:tokenJob,productName:name,category:els.cat.value,brief,duration:durVal,gaya_video,gaya_video_prompt,autoApprove,uploadJalur:"telegram",source:"telegram",telegramCaption:caption,status:"MENUNGGU FOTO VIA TELEGRAM"});
+    localStorage.setItem("briefs",JSON.stringify(data));
+    selesai("Siap kirim via Telegram");
+    $("sentName").textContent=name;$("sentBanner").classList.remove("hidden");
+    $("telegramInstrBox").classList.remove("hidden");$("telegramInstrCaption").textContent=caption;
+    renderSaved();window.scrollTo({top:0,behavior:"smooth"});
+    alert("JALUR TELEGRAM\n\nToken: "+tokenJob+"\nCaption ke bot:\n"+caption);
+    return;
+  }
+
+  let uploadedUrls=[];
+  try{
+    $("progressLabel").textContent="Mengupload foto ke folder "+tokenJob+"…";
+    if(!window.CapstoneUpload)throw new Error("console.js belum dimuat.");
+    const up=await window.CapstoneUpload.uploadPhotos(selectedPhotos.map(p=>p.file||p),tokenJob,{uploadJalur:"web",gaya_video});
+    if(up&&up.rejected&&up.rejected.length)return gagal("❌ GAGAL UPLOAD: "+up.rejected.join("; "));
+    uploadedUrls=(up&&up.files?up.files:[]).map(f=>f.url);
+  }catch(err){return gagal("❌ GAGAL UPLOAD: "+(err.message||err));}
+  if(uploadedUrls.length!==selectedPhotos.length)return gagal(`❌ Upload tidak lengkap: kirim ${selectedPhotos.length}, server balas ${uploadedUrls.length} URL.`);
+  if(uploadedUrls.some(u=>typeof u!=="string"||!u.startsWith("http")))return gagal("❌ URL foto hasil upload bukan https://.");
+
+  const value={token:tokenJob,jobId:tokenJob,productName:name,category:els.cat.value,brief,duration:durVal,durationLabel:durInfo.label,durationSeconds:parseInt(durVal,10),perSceneSeconds:durInfo.perScene,estimatedWords:durInfo.kata,style:els.style.value,gaya_video,gaya_video_prompt,autoApprove,uploadJalur:"web",source:"web",
+    files:selectedPhotos.map(p=>({name:p.name,size:p.size,width:p.width,height:p.height,type:p.type})),
+    fileCount:selectedPhotos.length,imageUrls:uploadedUrls,imageUrl:uploadedUrls[0]||"",photoUrls:uploadedUrls,photoCount:uploadedUrls.length,
+    uploadBase:"https://buatiklanah.duckdns.org/upload",uploadFolder:"uploads/"+tokenJob,uploadedUrls,status:"WF3: Agent sedang menulis naskah"};
+  try{
+    $("progressLabel").textContent="Mengirim brief token "+tokenJob+"…";
+    const res=await fetch(getActiveWebhookUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});
+    let jawaban=null;try{jawaban=await res.clone().json();}catch(_){try{const t=await res.text();if(t)jawaban={raw:t};}catch(_){}}
+    if(!res.ok)throw new Error((jawaban&&(jawaban.message||jawaban.error))||("HTTP "+res.status));
+    if(jawaban&&(jawaban.status==="REJECTED_BY_GUARDRAILS"||jawaban.status==="REJECTED"||jawaban.guardrails==="fail"||jawaban.pass===false)){
+      clearInterval(iv);$("progressBar").style.width="0%";$("progressPct").textContent="0%";
+      showRejected(jawaban.message||jawaban.reason||jawaban.alasan,jawaban.code||jawaban.status,name,tokenJob);
+      $("submitBtn").textContent="KIRIM KE AI AGENT →";$("submitBtn").disabled=false;busy=false;return;
+    }
+    // Kalau server/n8n balas token lain, token balasan yang jadi token aktif
+    // buat download, karena final.mp4 disimpan di folder token itu.
+    const tokenDariServer=jawaban&&(jawaban.token||jawaban.jobId||jawaban.job_id);
+    if(tokenDariServer&&String(tokenDariServer)!==tokenJob)setTokenAktif(String(tokenDariServer));
+    const data=JSON.parse(localStorage.getItem("briefs")||"[]");
+    data.unshift({token:currentToken,jobId:currentToken,productName:name,category:els.cat.value,brief,duration:durVal,gaya_video,uploadJalur:"web",source:"web",photoCount:uploadedUrls.length});
+    localStorage.setItem("briefs",JSON.stringify(data));
+    selesai("Terkirim ke WF3, token "+currentToken);
+    $("sentName").textContent=name;$("wf3Name").textContent=name;
+    $("sentBanner").classList.remove("hidden");$("wf3Box").classList.remove("hidden");
+    renderSaved();els.name.value="";els.brief.value="";$("charCount").textContent="0";selectedPhotos=[];renderPhotos();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }catch(err){
+    clearInterval(iv);$("submitError").textContent="Gagal mengirim brief: "+err.message;$("submitError").classList.remove("hidden");
+    $("submitBtn").textContent="KIRIM KE AI AGENT →";$("submitBtn").disabled=false;busy=false;
+  }
+});
+setJalur(uploadJalur);
+</script>
+</body>
+</html>
